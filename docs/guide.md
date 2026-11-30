@@ -37,8 +37,8 @@ The **Geonode Scraper API** and **Geonode Scraper API Trigger** nodes now appear
 |---|---|---|
 | Extract | Run Extraction, Get Job, List Jobs | Extract one URL as Markdown or HTML, with JavaScript rendering, a proxy country and request headers if you need them. |
 | Batch | Start Batch, Get Status, List Jobs, Cancel | One job for many URLs. |
-| Crawl | Start Crawl, Get Status | Follow links from one URL up to a depth and a page limit. |
-| Map | Discover URLs | Find the URLs under a site from its sitemap and links, optionally only those containing a word. |
+| Crawl | Start Crawl, Get Status, List Jobs, Cancel | Follow links from one URL up to a depth and a page limit. |
+| Map | Discover URLs, Get Job, List Jobs | Find the URLs under a site from its sitemap and links, optionally only those containing a word. |
 | Search | Run Search, Get Job, List Jobs | Search the web, with a choice of engine, locale, page, safe search and time range. |
 | Statistic | Get | Usage statistics for a period. |
 | Webhook | Create, Get, List, Update, Delete, Rotate Secret, List Deliveries | Manage webhook subscriptions and see their deliveries. |
