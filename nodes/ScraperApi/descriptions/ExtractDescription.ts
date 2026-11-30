@@ -26,10 +26,10 @@ export const extractOperations: INodeProperties[] = [
         description: 'Retrieve a single async extraction job',
       },
       {
-        name: 'List Jobs',
+        name: 'Get Many',
         value: 'listJobs',
-        action: 'List extraction jobs',
-        description: 'List and filter extraction jobs',
+        action: 'Get many extraction jobs',
+        description: 'Retrieve a list of extraction jobs',
       },
     ],
     default: 'run',

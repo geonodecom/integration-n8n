@@ -27,10 +27,10 @@ export const crawlOperations: INodeProperties[] = [
         description: 'Poll for the current status and results of a crawl job',
       },
       {
-        name: 'List Jobs',
+        name: 'Get Many',
         value: 'listJobs',
-        action: 'List crawl jobs',
-        description: 'List and filter crawl jobs',
+        action: 'Get many crawl jobs',
+        description: 'Retrieve a list of crawl jobs',
       },
       {
         name: 'Cancel',
@@ -120,7 +120,7 @@ export const crawlFields: INodeProperties[] = [
     displayOptions: { show: { resource: ['crawl'], operation: ['getStatus', 'cancel'] } },
   },
   ...pollingFields(statusShow, { waitDefault: false, intervalMs: 5000, timeoutMs: 600000 }),
-  ...paginationFields(statusShow),
+  ...paginationFields(statusShow, 50),
 
   // ----- listJobs -----
   jobFilters(listShow),

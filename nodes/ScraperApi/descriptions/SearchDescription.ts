@@ -1,6 +1,6 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { paginationFields } from './shared';
+import { jobFilters, paginationFields } from './shared';
 
 const runShow = { resource: ['search'], operation: ['run'] };
 const listShow = { resource: ['search'], operation: ['listJobs'] };
@@ -26,10 +26,10 @@ export const searchOperations: INodeProperties[] = [
         description: 'Retrieve a single search job by ID',
       },
       {
-        name: 'List Jobs',
+        name: 'Get Many',
         value: 'listJobs',
-        action: 'List search jobs',
-        description: 'List and filter past search jobs',
+        action: 'Get many search jobs',
+        description: 'Retrieve a list of search jobs',
       },
     ],
     default: 'run',
@@ -81,8 +81,8 @@ export const searchFields: INodeProperties[] = [
         name: 'page',
         type: 'number',
         default: 1,
-        typeOptions: { minValue: 1 },
-        description: 'Result page to return',
+        typeOptions: { minValue: 1, maxValue: 9 },
+        description: 'Result page to return (1 to 9; DuckDuckGo allows up to 5)',
       },
       {
         displayName: 'Safe Search',
@@ -124,31 +124,6 @@ export const searchFields: INodeProperties[] = [
   },
 
   // ----- listJobs -----
-  {
-    displayName: 'Filters',
-    name: 'filters',
-    type: 'collection',
-    placeholder: 'Add Filter',
-    default: {},
-    displayOptions: { show: listShow },
-    options: [
-      { displayName: 'End Date', name: 'end_date', type: 'dateTime', default: '' },
-      { displayName: 'Query', name: 'query', type: 'string', default: '' },
-      { displayName: 'Start Date', name: 'start_date', type: 'dateTime', default: '' },
-      {
-        displayName: 'Status',
-        name: 'status',
-        type: 'options',
-        options: [
-          { name: 'Cancelled', value: 'cancelled' },
-          { name: 'Completed', value: 'completed' },
-          { name: 'Failed', value: 'failed' },
-          { name: 'Processing', value: 'processing' },
-          { name: 'Queued', value: 'queued' },
-        ],
-        default: 'queued',
-      },
-    ],
-  },
+  jobFilters(listShow),
   ...paginationFields(listShow),
 ];

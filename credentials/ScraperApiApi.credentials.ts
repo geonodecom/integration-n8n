@@ -17,7 +17,7 @@ export class ScraperApiApi implements ICredentialType {
       name: 'baseUrl',
       type: 'string',
       default: 'https://scraper.geonode.io',
-      placeholder: 'https://scraper.geonode.io',
+      placeholder: 'e.g. https://scraper.geonode.io',
       description: 'Root URL of the Scraper API deployment (no trailing slash)',
       required: true,
     },

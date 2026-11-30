@@ -243,7 +243,7 @@ const batchOps: Record<string, Handler> = {
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const jobId = this.getNodeParameter('jobId', i) as string;
     const page = this.getNodeParameter('page', i, 1) as number;
-    const pageSize = this.getNodeParameter('page_size', i, 100) as number;
+    const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
 
     const jobUrl = `/v1/batch/${jobId}`;
@@ -297,7 +297,7 @@ const crawlOps: Record<string, Handler> = {
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const jobId = this.getNodeParameter('jobId', i) as string;
     const page = this.getNodeParameter('page', i, 1) as number;
-    const pageSize = this.getNodeParameter('page_size', i, 100) as number;
+    const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
 
     const jobUrl = `/v1/crawl/${jobId}`;
