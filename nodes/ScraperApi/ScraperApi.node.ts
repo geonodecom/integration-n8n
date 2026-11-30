@@ -142,7 +142,6 @@ const extractOps: Record<string, Handler> = {
       formats: this.getNodeParameter('formats', i, ['html']) as string[],
       render_js: this.getNodeParameter('render_js', i, false) as boolean,
       processing_mode: this.getNodeParameter('processing_mode', i, 'sync') as string,
-      extract_links: this.getNodeParameter('extract_links', i, false) as boolean,
       proxy: this.getNodeParameter('proxy', i, {}) as IDataObject,
       headers: headersFromCollection(headersRaw),
     });
@@ -352,7 +351,7 @@ const webhookOps: Record<string, Handler> = {
   async delete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const id = this.getNodeParameter('webhookId', i) as string;
     await scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/webhooks/${id}` });
-    return { success: true, id };
+    return { deleted: true };
   },
 
   async rotateSecret(this: IExecuteFunctions, i: number): Promise<JsonObject> {

@@ -37,7 +37,7 @@ export const webhookFields: INodeProperties[] = [
     type: 'string',
     required: true,
     default: '',
-    placeholder: 'https://my-app.example.com/hooks/scraper',
+    placeholder: 'e.g. https://my-app.example.com/hooks/scraper',
     displayOptions: { show: createShow },
   },
   {
@@ -77,7 +77,13 @@ export const webhookFields: INodeProperties[] = [
     options: [
       { displayName: 'Target URL', name: 'url', type: 'string', default: '' },
       { displayName: 'Description', name: 'description', type: 'string', default: '' },
-      { displayName: 'Active', name: 'is_active', type: 'boolean', default: true },
+      {
+        displayName: 'Active',
+        name: 'is_active',
+        type: 'boolean',
+        default: true,
+        description: 'Whether the webhook receives deliveries',
+      },
       {
         displayName: 'Event Type',
         name: 'event_type',

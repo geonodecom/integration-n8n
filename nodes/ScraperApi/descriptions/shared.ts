@@ -21,7 +21,7 @@ export function proxyCollection(show: Show): INodeProperties {
         name: 'country',
         type: 'string',
         default: '',
-        placeholder: 'US',
+        placeholder: 'e.g. US',
         description: 'ISO 3166-1 alpha-2 country code (e.g., US, GB)',
       },
       {

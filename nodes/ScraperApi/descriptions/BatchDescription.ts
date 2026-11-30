@@ -52,7 +52,7 @@ export const batchFields: INodeProperties[] = [
     required: true,
     typeOptions: { multipleValues: true, multipleValueButtonText: 'Add URL' },
     default: [],
-    placeholder: 'https://example.com',
+    placeholder: 'e.g. https://example.com',
     description: 'The URLs to extract content from',
     displayOptions: { show: startShow },
   },

@@ -75,6 +75,7 @@ export const crawlFields: INodeProperties[] = [
     name: 'render_js',
     type: 'boolean',
     default: false,
+    description: 'Whether to use a headless browser to render each page (slower, more expensive)',
     displayOptions: { show: startShow },
   },
   {
@@ -82,6 +83,7 @@ export const crawlFields: INodeProperties[] = [
     name: 'same_domain_only',
     type: 'boolean',
     default: true,
+    description: 'Whether to follow only links on the same domain as the seed URL',
     displayOptions: { show: startShow },
   },
   {
@@ -89,6 +91,7 @@ export const crawlFields: INodeProperties[] = [
     name: 'include_subdomains',
     type: 'boolean',
     default: false,
+    description: 'Whether to also follow links to subdomains of the seed domain',
     displayOptions: { show: { ...startShow, same_domain_only: [true] } },
   },
   proxyCollection(startShow),

@@ -44,7 +44,7 @@ export const searchFields: INodeProperties[] = [
     type: 'string',
     required: true,
     default: '',
-    placeholder: 'best running shoes',
+    placeholder: 'e.g. best running shoes',
     description: 'The search query to run',
     displayOptions: { show: runShow },
   },
@@ -61,11 +61,11 @@ export const searchFields: INodeProperties[] = [
         name: 'engine',
         type: 'options',
         options: [
-          { name: 'Brave', value: 'brave' },
           { name: 'DuckDuckGo', value: 'duckduckgo' },
           { name: 'Naver', value: 'naver' },
+          { name: 'Yahoo', value: 'yahoo' },
         ],
-        default: 'brave',
+        default: 'duckduckgo',
         description: 'Search engine to query. Leave this option out to let the API choose.',
       },
       {
@@ -73,7 +73,7 @@ export const searchFields: INodeProperties[] = [
         name: 'locale',
         type: 'string',
         default: '',
-        placeholder: 'en-US',
+        placeholder: 'e.g. en-US',
         description: 'Language and region to search in, such as en-US or ko-KR',
       },
       {
