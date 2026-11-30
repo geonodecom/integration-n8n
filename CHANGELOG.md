@@ -4,6 +4,14 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [Unreleased]
+
+- **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.
+- New operations: Crawl → List Jobs, Crawl → Cancel, Map → List Jobs, Map → Get Job. Map → Discover URLs keeps its value, so existing workflows are unaffected.
+- Search → Engine now offers DuckDuckGo, Naver and Yahoo, matching the API. Brave is removed because the API does not accept it.
+- Extract → Run no longer sends `extract_links`, and Extract → List Jobs no longer offers a URL filter; the API specification has neither.
+- Field placeholders start with "e.g." and every on/off field has a "Whether ..." description.
+
 ## [0.3.2] - 2026-11-08
 
 - The package's author email is logins@geonode.com, the address of the npm account that publishes it, instead of support@geonode.com. n8n's Creator Portal checks that we own the package through this address.

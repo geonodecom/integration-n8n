@@ -100,3 +100,31 @@ export function pollingFields(show: Show, defaults: PollingDefaults): INodePrope
     },
   ];
 }
+
+export function jobFilters(show: Show): INodeProperties {
+  return {
+    displayName: 'Filters',
+    name: 'filters',
+    type: 'collection',
+    placeholder: 'Add Filter',
+    default: {},
+    displayOptions: { show },
+    options: [
+      { displayName: 'End Date', name: 'end_date', type: 'dateTime', default: '' },
+      { displayName: 'Start Date', name: 'start_date', type: 'dateTime', default: '' },
+      {
+        displayName: 'Status',
+        name: 'status',
+        type: 'options',
+        options: [
+          { name: 'Cancelled', value: 'cancelled' },
+          { name: 'Completed', value: 'completed' },
+          { name: 'Failed', value: 'failed' },
+          { name: 'Processing', value: 'processing' },
+          { name: 'Queued', value: 'queued' },
+        ],
+        default: 'queued',
+      },
+    ],
+  };
+}

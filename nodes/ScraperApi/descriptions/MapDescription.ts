@@ -1,5 +1,10 @@
 import { INodeProperties } from 'n8n-workflow';
 
+import { jobFilters, paginationFields } from './shared';
+
+const discoverShow = { resource: ['map'], operation: ['discover'] };
+const listShow = { resource: ['map'], operation: ['listJobs'] };
+
 export const mapOperations: INodeProperties[] = [
   {
     displayName: 'Operation',
@@ -13,6 +18,18 @@ export const mapOperations: INodeProperties[] = [
         value: 'discover',
         action: 'Discover urls under a base url',
         description: 'Combine sitemap parsing with optional search results to map a site',
+      },
+      {
+        name: 'Get Job',
+        value: 'getJob',
+        action: 'Get a map job',
+        description: 'Retrieve the status and result of a map job',
+      },
+      {
+        name: 'List Jobs',
+        value: 'listJobs',
+        action: 'List map jobs',
+        description: 'List and filter map jobs',
       },
     ],
     default: 'discover',
@@ -28,7 +45,7 @@ export const mapFields: INodeProperties[] = [
     default: '',
     placeholder: 'e.g. https://example.com',
     description: 'Base URL to discover links from',
-    displayOptions: { show: { resource: ['map'], operation: ['discover'] } },
+    displayOptions: { show: discoverShow },
   },
   {
     displayName: 'Options',
@@ -36,7 +53,7 @@ export const mapFields: INodeProperties[] = [
     type: 'collection',
     placeholder: 'Add Option',
     default: {},
-    displayOptions: { show: { resource: ['map'], operation: ['discover'] } },
+    displayOptions: { show: discoverShow },
     options: [
       {
         displayName: 'Search Keyword',
@@ -61,4 +78,15 @@ export const mapFields: INodeProperties[] = [
       },
     ],
   },
+  {
+    displayName: 'Job ID',
+    name: 'jobId',
+    type: 'string',
+    required: true,
+    default: '',
+    description: 'The ID of the map job',
+    displayOptions: { show: { resource: ['map'], operation: ['getJob'] } },
+  },
+  jobFilters(listShow),
+  ...paginationFields(listShow),
 ];

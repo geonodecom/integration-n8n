@@ -1,9 +1,10 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { paginationFields, pollingFields, proxyCollection } from './shared';
+import { jobFilters, paginationFields, pollingFields, proxyCollection } from './shared';
 
 const startShow = { resource: ['crawl'], operation: ['start'] };
 const statusShow = { resource: ['crawl'], operation: ['getStatus'] };
+const listShow = { resource: ['crawl'], operation: ['listJobs'] };
 
 export const crawlOperations: INodeProperties[] = [
   {
@@ -24,6 +25,18 @@ export const crawlOperations: INodeProperties[] = [
         value: 'getStatus',
         action: 'Get crawl job status',
         description: 'Poll for the current status and results of a crawl job',
+      },
+      {
+        name: 'List Jobs',
+        value: 'listJobs',
+        action: 'List crawl jobs',
+        description: 'List and filter crawl jobs',
+      },
+      {
+        name: 'Cancel',
+        value: 'cancel',
+        action: 'Cancel a crawl job',
+        description: 'Stop a crawl job that has not finished yet',
       },
     ],
     default: 'start',
@@ -103,8 +116,13 @@ export const crawlFields: INodeProperties[] = [
     type: 'string',
     required: true,
     default: '',
-    displayOptions: { show: statusShow },
+    description: 'The crawl job ID returned when the crawl was started',
+    displayOptions: { show: { resource: ['crawl'], operation: ['getStatus', 'cancel'] } },
   },
   ...pollingFields(statusShow, { waitDefault: false, intervalMs: 5000, timeoutMs: 600000 }),
   ...paginationFields(statusShow),
+
+  // ----- listJobs -----
+  jobFilters(listShow),
+  ...paginationFields(listShow),
 ];
