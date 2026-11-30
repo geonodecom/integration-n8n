@@ -10,6 +10,10 @@ The format is inspired by Keep a Changelog.
 - New operations: Crawl → List Jobs, Crawl → Cancel, Map → List Jobs, Map → Get Job. Map → Discover URLs keeps its value, so existing workflows are unaffected.
 - Search → Engine now offers DuckDuckGo, Naver and Yahoo, matching the API. Brave is removed because the API does not accept it.
 - Extract → Run no longer sends `extract_links`, and Extract → List Jobs no longer offers a URL filter; the API specification has neither.
+- Search → Get Many (List Jobs) no longer offers a Query filter; the API does not accept one.
+- Crawl → Get Status and Batch → Get Status: Page Size defaults to 50 and is capped at 50 (it was 100; the API rejects more than 50). Saved workflows that set 100 explicitly still get an HTTP 422 until changed.
+- The "List …" operations are named "Get Many" (and Webhook "List Deliveries" "Get Many Deliveries") as n8n's UX guidelines ask. Operation values are unchanged, so saved workflows keep working.
+- Search → Options → Page is limited to 9, the API maximum (DuckDuckGo allows 5). Map → Options → Include Subdomains is off by default when you add it, as in the API.
 - Field placeholders start with "e.g." and every on/off field has a "Whether ..." description.
 
 ## [0.3.2] - 2026-11-08

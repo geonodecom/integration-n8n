@@ -36,6 +36,7 @@
     "format": "prettier nodes credentials --write",
     "lint": "eslint nodes credentials package.json",
     "lintfix": "eslint nodes credentials package.json --fix",
+    "pretest": "npm run build",
     "test": "node --test"
   },
   "n8n": {

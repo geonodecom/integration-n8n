@@ -35,13 +35,13 @@ The **Geonode Scraper API** and **Geonode Scraper API Trigger** nodes now appear
 
 | Resource | Operations | What it does |
 |---|---|---|
-| Extract | Run Extraction, Get Job, List Jobs | Extract one URL as Markdown or HTML, with JavaScript rendering, a proxy country and request headers if you need them. |
-| Batch | Start Batch, Get Status, List Jobs, Cancel | One job for many URLs. |
-| Crawl | Start Crawl, Get Status, List Jobs, Cancel | Follow links from one URL up to a depth and a page limit. |
-| Map | Discover URLs, Get Job, List Jobs | Find the URLs under a site from its sitemap and links, optionally only those containing a word. |
-| Search | Run Search, Get Job, List Jobs | Search the web, with a choice of engine, locale, page, safe search and time range. |
+| Extract | Run Extraction, Get Job, Get Many | Extract one URL as Markdown or HTML, with JavaScript rendering, a proxy country and request headers if you need them. |
+| Batch | Start Batch, Get Status, Get Many, Cancel | One job for many URLs. |
+| Crawl | Start Crawl, Get Status, Get Many, Cancel | Follow links from one URL up to a depth and a page limit. |
+| Map | Discover URLs, Get Job, Get Many | Find the URLs under a site from its sitemap and links, optionally only those containing a word. |
+| Search | Run Search, Get Job, Get Many | Search the web, with a choice of engine, locale, page, safe search and time range. |
 | Statistic | Get | Usage statistics for a period. |
-| Webhook | Create, Get, List, Update, Delete, Rotate Secret, List Deliveries | Manage webhook subscriptions and see their deliveries. |
+| Webhook | Create, Get, Get Many, Update, Delete, Rotate Secret, Get Many Deliveries | Manage webhook subscriptions and see their deliveries. |
 
 ### Long jobs
 

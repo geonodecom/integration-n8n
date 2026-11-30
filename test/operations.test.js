@@ -59,3 +59,57 @@ test('extract run does not send extract_links', async () => {
   const { calls } = await run('extract', 'run', { url: 'https://example.com' });
   assert.ok(!('extract_links' in (calls[0].body || {})));
 });
+
+// ----- editor description -----
+
+const props = new ScraperApi().description.properties;
+const field = (name, resource, operation) =>
+  props.find(
+    (p) =>
+      p.name === name &&
+      p.displayOptions?.show?.resource?.includes(resource) &&
+      (operation === undefined || p.displayOptions.show.operation?.includes(operation)),
+  );
+
+test('map list jobs sends filters and paging as query', async () => {
+  const { calls } = await run('map', 'listJobs', { filters: { status: 'queued' }, page: 1, page_size: 20 });
+  assert.deepStrictEqual(calls[0].qs, { status: 'queued', page: 1, page_size: 20 });
+});
+
+test('new operations show the right fields', () => {
+  assert.ok(field('jobId', 'crawl', 'cancel'));
+  assert.ok(!field('filters', 'crawl', 'cancel'));
+  assert.ok(field('filters', 'crawl', 'listJobs'));
+  assert.ok(field('jobId', 'map', 'getJob'));
+  assert.ok(field('filters', 'map', 'listJobs'));
+  assert.ok(!field('filters', 'map', 'discover'));
+});
+
+test('search engines match the API spec', () => {
+  const options = field('options', 'search', 'run').options;
+  const engine = options.find((o) => o.name === 'engine');
+  assert.deepStrictEqual(engine.options.map((o) => o.value), ['duckduckgo', 'naver', 'yahoo']);
+});
+
+test('search list jobs has no query filter', () => {
+  const names = field('filters', 'search', 'listJobs').options.map((o) => o.name);
+  assert.deepStrictEqual(names.sort(), ['end_date', 'start_date', 'status']);
+});
+
+test('job-detail page size defaults to and is capped at 50', () => {
+  for (const resource of ['crawl', 'batch']) {
+    const f = field('page_size', resource, 'getStatus');
+    assert.strictEqual(f.default, 50);
+    assert.strictEqual(f.typeOptions.maxValue, 50);
+  }
+});
+
+test('list operations are called Get Many and keep their values', () => {
+  for (const resource of ['extract', 'search', 'batch', 'crawl', 'map']) {
+    const op = field('operation', resource).options.find((o) => o.value === 'listJobs');
+    assert.strictEqual(op.name, 'Get Many');
+  }
+  const wh = field('operation', 'webhook').options;
+  assert.strictEqual(wh.find((o) => o.value === 'list').name, 'Get Many');
+  assert.ok(wh.find((o) => o.value === 'listDeliveries'));
+});
