@@ -6,7 +6,8 @@ The format is inspired by Keep a Changelog.
 
 ## [0.4.1] - 2026-12-01
 
-- Passes `n8n-node lint` (n8n's lint for community nodes): the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource, and the job polling loop no longer uses a constant `while (true)`. Operation values are unchanged, so saved workflows keep working.
+- Passes n8n's lint for community nodes (`@n8n/node-cli` ESLint config) with no warnings: the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource. Operation values are unchanged, so saved workflows keep working.
+- `npm run lint` now runs that config with `--max-warnings 0`, so CI and the Publish workflow fail on any n8n lint warning. The old `eslint-plugin-n8n-nodes-base` setup (ESLint 8) is removed.
 
 ## [0.4.0] - 2026-12-01
 

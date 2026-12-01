@@ -34,8 +34,8 @@
     "build": "tsc && node copy-assets.js",
     "dev": "tsc --watch",
     "format": "prettier nodes credentials --write",
-    "lint": "eslint nodes credentials package.json",
-    "lintfix": "eslint nodes credentials package.json --fix",
+    "lint": "eslint . --max-warnings 0",
+    "lintfix": "eslint . --fix",
     "pretest": "npm run build",
     "test": "node --test"
   },
@@ -50,10 +50,9 @@
     ]
   },
   "devDependencies": {
+    "@n8n/node-cli": "^1.4.1",
     "@types/node": "^20.10.0",
-    "@typescript-eslint/parser": "^8.74.0",
-    "eslint": "^8.57.0",
-    "eslint-plugin-n8n-nodes-base": "^1.16.3",
+    "eslint": "^9.29.0",
     "n8n-workflow": "^3.4.1",
     "prettier": "^3.3.2",
     "typescript": "^5.5.3"
