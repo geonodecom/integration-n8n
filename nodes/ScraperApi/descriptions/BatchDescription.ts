@@ -1,6 +1,6 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { paginationFields, pollingFields, proxyCollection } from './shared';
+import { jobFilters, paginationFields, pollingFields, proxyCollection } from './shared';
 
 const startShow = { resource: ['batch'], operation: ['start'] };
 const statusShow = { resource: ['batch'], operation: ['getStatus'] };
@@ -27,10 +27,10 @@ export const batchOperations: INodeProperties[] = [
         description: 'Retrieve the status and results of a batch job',
       },
       {
-        name: 'List Jobs',
+        name: 'Get Many',
         value: 'listJobs',
-        action: 'List batch jobs',
-        description: 'List and filter batch jobs',
+        action: 'Get many batch jobs',
+        description: 'Retrieve a list of batch jobs',
       },
       {
         name: 'Cancel',
@@ -52,7 +52,7 @@ export const batchFields: INodeProperties[] = [
     required: true,
     typeOptions: { multipleValues: true, multipleValueButtonText: 'Add URL' },
     default: [],
-    placeholder: 'https://example.com',
+    placeholder: 'e.g. https://example.com',
     description: 'The URLs to extract content from',
     displayOptions: { show: startShow },
   },
@@ -118,33 +118,9 @@ export const batchFields: INodeProperties[] = [
     displayOptions: { show: { resource: ['batch'], operation: ['getStatus', 'cancel'] } },
   },
   ...pollingFields(statusShow, { waitDefault: false, intervalMs: 5000, timeoutMs: 900000 }),
-  ...paginationFields(statusShow),
+  ...paginationFields(statusShow, 50),
 
   // ----- listJobs -----
-  {
-    displayName: 'Filters',
-    name: 'filters',
-    type: 'collection',
-    placeholder: 'Add Filter',
-    default: {},
-    displayOptions: { show: listShow },
-    options: [
-      { displayName: 'End Date', name: 'end_date', type: 'dateTime', default: '' },
-      { displayName: 'Start Date', name: 'start_date', type: 'dateTime', default: '' },
-      {
-        displayName: 'Status',
-        name: 'status',
-        type: 'options',
-        options: [
-          { name: 'Cancelled', value: 'cancelled' },
-          { name: 'Completed', value: 'completed' },
-          { name: 'Failed', value: 'failed' },
-          { name: 'Processing', value: 'processing' },
-          { name: 'Queued', value: 'queued' },
-        ],
-        default: 'queued',
-      },
-    ],
-  },
+  jobFilters(listShow),
   ...paginationFields(listShow),
 ];

@@ -21,7 +21,7 @@ export function proxyCollection(show: Show): INodeProperties {
         name: 'country',
         type: 'string',
         default: '',
-        placeholder: 'US',
+        placeholder: 'e.g. US',
         description: 'ISO 3166-1 alpha-2 country code (e.g., US, GB)',
       },
       {
@@ -39,7 +39,8 @@ export function proxyCollection(show: Show): INodeProperties {
   };
 }
 
-export function paginationFields(show: Show): INodeProperties[] {
+// `pageSize` is both the default and the maximum; the job-detail endpoints accept at most 50.
+export function paginationFields(show: Show, pageSize = 100): INodeProperties[] {
   return [
     {
       displayName: 'Page',
@@ -53,8 +54,8 @@ export function paginationFields(show: Show): INodeProperties[] {
       displayName: 'Page Size',
       name: 'page_size',
       type: 'number',
-      default: 100,
-      typeOptions: { minValue: 1, maxValue: 100 },
+      default: pageSize,
+      typeOptions: { minValue: 1, maxValue: pageSize },
       displayOptions: { show },
     },
   ];
@@ -99,4 +100,32 @@ export function pollingFields(show: Show, defaults: PollingDefaults): INodePrope
       displayOptions: { show: waitShow },
     },
   ];
+}
+
+export function jobFilters(show: Show): INodeProperties {
+  return {
+    displayName: 'Filters',
+    name: 'filters',
+    type: 'collection',
+    placeholder: 'Add Filter',
+    default: {},
+    displayOptions: { show },
+    options: [
+      { displayName: 'End Date', name: 'end_date', type: 'dateTime', default: '' },
+      { displayName: 'Start Date', name: 'start_date', type: 'dateTime', default: '' },
+      {
+        displayName: 'Status',
+        name: 'status',
+        type: 'options',
+        options: [
+          { name: 'Cancelled', value: 'cancelled' },
+          { name: 'Completed', value: 'completed' },
+          { name: 'Failed', value: 'failed' },
+          { name: 'Processing', value: 'processing' },
+          { name: 'Queued', value: 'queued' },
+        ],
+        default: 'queued',
+      },
+    ],
+  };
 }

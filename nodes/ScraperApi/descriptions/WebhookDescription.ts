@@ -20,8 +20,12 @@ export const webhookOperations: INodeProperties[] = [
       { name: 'Create', value: 'create', action: 'Register a webhook' },
       { name: 'Delete', value: 'delete', action: 'Delete a webhook' },
       { name: 'Get', value: 'get', action: 'Get a webhook' },
-      { name: 'List', value: 'list', action: 'List webhooks' },
-      { name: 'List Deliveries', value: 'listDeliveries', action: 'List webhook deliveries' },
+      { name: 'Get Many', value: 'list', action: 'Get many webhooks' },
+      {
+        name: 'Get Many Deliveries',
+        value: 'listDeliveries',
+        action: 'Get many webhook deliveries',
+      },
       { name: 'Rotate Secret', value: 'rotateSecret', action: 'Rotate webhook signing secret' },
       { name: 'Update', value: 'update', action: 'Update a webhook' },
     ],
@@ -37,7 +41,7 @@ export const webhookFields: INodeProperties[] = [
     type: 'string',
     required: true,
     default: '',
-    placeholder: 'https://my-app.example.com/hooks/scraper',
+    placeholder: 'e.g. https://my-app.example.com/hooks/scraper',
     displayOptions: { show: createShow },
   },
   {
@@ -77,7 +81,13 @@ export const webhookFields: INodeProperties[] = [
     options: [
       { displayName: 'Target URL', name: 'url', type: 'string', default: '' },
       { displayName: 'Description', name: 'description', type: 'string', default: '' },
-      { displayName: 'Active', name: 'is_active', type: 'boolean', default: true },
+      {
+        displayName: 'Active',
+        name: 'is_active',
+        type: 'boolean',
+        default: true,
+        description: 'Whether the webhook receives deliveries',
+      },
       {
         displayName: 'Event Type',
         name: 'event_type',

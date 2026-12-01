@@ -1,0 +1,21 @@
+{
+  "node": "n8n-nodes-scraperapi.scraperApiTrigger",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": [
+    "Development",
+    "Data & Storage"
+  ],
+  "resources": {
+    "credentialDocumentation": [
+      {
+        "url": "https://docs.geonode.com/docs/scraper-api/v1/reference"
+      }
+    ],
+    "primaryDocumentation": [
+      {
+        "url": "https://docs.geonode.com/docs/scraper-api/guides/sdks/n8n"
+      }
+    ]
+  }
+}

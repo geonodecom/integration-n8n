@@ -4,6 +4,20 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.3.3] - 2026-12-01
+
+- **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.
+- New operations: Crawl → Get Many, Crawl → Cancel, Map → Get Many, Map → Get Job. Map → Discover URLs keeps its value, so existing workflows are unaffected.
+- Search → Engine now offers DuckDuckGo, Naver and Yahoo, matching the API. Brave is removed because the API does not accept it.
+- Extract → Run no longer sends `extract_links`, and Extract → List Jobs no longer offers a URL filter; the API specification has neither.
+- Search → Get Many (List Jobs) no longer offers a Query filter; the API does not accept one.
+- Crawl → Get Status and Batch → Get Status: Page Size defaults to 50 and is capped at 50 (it was 100; the API rejects more than 50). Saved workflows that set 100 explicitly still get an HTTP 422 until changed.
+- The "List …" operations are named "Get Many" (and Webhook "List Deliveries" "Get Many Deliveries") as n8n's UX guidelines ask. Operation values are unchanged, so saved workflows keep working.
+- Search → Options → Page is limited to 9, the API maximum (DuckDuckGo allows 5). Map → Options → Include Subdomains is off by default when you add it, as in the API.
+- Field placeholders start with "e.g." and every on/off field has a "Whether ..." description.
+- Build: icons are copied with Node.js instead of gulp; dev dependencies updated (n8n-workflow 3, @typescript-eslint/parser 8). Nothing changes in the published package.
+- Adds n8n codex files for the node and trigger (categories Development and Data & Storage, links to the Geonode n8n guide and API reference). The npm description now uses Geonode's approved listing copy.
+
 ## [0.3.2] - 2026-11-08
 
 - The package's author email is logins@geonode.com, the address of the npm account that publishes it, instead of support@geonode.com. n8n's Creator Portal checks that we own the package through this address.

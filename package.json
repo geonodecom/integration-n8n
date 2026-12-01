@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-scraperapi",
-  "version": "0.3.2",
-  "description": "Add web scraping to self-hosted n8n with Geonode’s community node for page extraction, batches, crawls, search and extraction or crawl completion triggers.",
+  "version": "0.3.3",
+  "description": "Bring web data into self-hosted n8n agents and workflows with Geonode’s community node. Extract pages, crawl sites, discover URLs, search the web and run batches. Use extraction and crawl completion triggers to continue your own AI processing, research or record-update steps.",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
@@ -31,11 +31,12 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc && gulp build:icons",
+    "build": "tsc && node copy-assets.js",
     "dev": "tsc --watch",
     "format": "prettier nodes credentials --write",
     "lint": "eslint nodes credentials package.json",
     "lintfix": "eslint nodes credentials package.json --fix",
+    "pretest": "npm run build",
     "test": "node --test"
   },
   "n8n": {
@@ -50,11 +51,10 @@
   },
   "devDependencies": {
     "@types/node": "^20.10.0",
-    "@typescript-eslint/parser": "^7.15.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^8.57.0",
     "eslint-plugin-n8n-nodes-base": "^1.16.3",
-    "gulp": "^4.0.2",
-    "n8n-workflow": "*",
+    "n8n-workflow": "^3.4.1",
     "prettier": "^3.3.2",
     "typescript": "^5.5.3"
   },

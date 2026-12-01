@@ -142,7 +142,6 @@ const extractOps: Record<string, Handler> = {
       formats: this.getNodeParameter('formats', i, ['html']) as string[],
       render_js: this.getNodeParameter('render_js', i, false) as boolean,
       processing_mode: this.getNodeParameter('processing_mode', i, 'sync') as string,
-      extract_links: this.getNodeParameter('extract_links', i, false) as boolean,
       proxy: this.getNodeParameter('proxy', i, {}) as IDataObject,
       headers: headersFromCollection(headersRaw),
     });
@@ -244,7 +243,7 @@ const batchOps: Record<string, Handler> = {
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const jobId = this.getNodeParameter('jobId', i) as string;
     const page = this.getNodeParameter('page', i, 1) as number;
-    const pageSize = this.getNodeParameter('page_size', i, 100) as number;
+    const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
 
     const jobUrl = `/v1/batch/${jobId}`;
@@ -298,7 +297,7 @@ const crawlOps: Record<string, Handler> = {
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const jobId = this.getNodeParameter('jobId', i) as string;
     const page = this.getNodeParameter('page', i, 1) as number;
-    const pageSize = this.getNodeParameter('page_size', i, 100) as number;
+    const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
 
     const jobUrl = `/v1/crawl/${jobId}`;
@@ -314,6 +313,50 @@ const crawlOps: Record<string, Handler> = {
       method: 'GET',
       url: jobUrl,
       qs: { page, page_size: pageSize },
+    });
+  },
+
+  async listJobs(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+    const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+    const page = this.getNodeParameter('page', i, 1) as number;
+    const pageSize = this.getNodeParameter('page_size', i, 100) as number;
+    return scraperApiRequest.call(this, {
+      method: 'GET',
+      url: '/v1/crawl/jobs',
+      qs: pruneEmpty({ ...filters, page, page_size: pageSize }),
+    });
+  },
+
+  async cancel(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+    const jobId = this.getNodeParameter('jobId', i) as string;
+    return scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/crawl/${jobId}` });
+  },
+};
+
+const mapOps: Record<string, Handler> = {
+  async discover(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+    const url = this.getNodeParameter('url', i) as string;
+    const options = this.getNodeParameter('options', i, {}) as IDataObject;
+    return scraperApiRequest.call(this, {
+      method: 'POST',
+      url: '/v1/map',
+      body: pruneEmpty({ url, ...options }),
+    });
+  },
+
+  async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+    const jobId = this.getNodeParameter('jobId', i) as string;
+    return scraperApiRequest.call(this, { method: 'GET', url: `/v1/map/${jobId}` });
+  },
+
+  async listJobs(this: IExecuteFunctions, i: number): Promise<JsonObject> {
+    const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+    const page = this.getNodeParameter('page', i, 1) as number;
+    const pageSize = this.getNodeParameter('page_size', i, 100) as number;
+    return scraperApiRequest.call(this, {
+      method: 'GET',
+      url: '/v1/map/jobs',
+      qs: pruneEmpty({ ...filters, page, page_size: pageSize }),
     });
   },
 };
@@ -352,7 +395,7 @@ const webhookOps: Record<string, Handler> = {
   async delete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const id = this.getNodeParameter('webhookId', i) as string;
     await scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/webhooks/${id}` });
-    return { success: true, id };
+    return { deleted: true };
   },
 
   async rotateSecret(this: IExecuteFunctions, i: number): Promise<JsonObject> {
@@ -391,17 +434,8 @@ const handlers: Record<string, Handler> = {
   search: dispatch(searchOps, 'search'),
   batch: dispatch(batchOps, 'batch'),
   crawl: dispatch(crawlOps, 'crawl'),
+  map: dispatch(mapOps, 'map'),
   webhook: dispatch(webhookOps, 'webhook'),
-
-  async map(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const url = this.getNodeParameter('url', i) as string;
-    const options = this.getNodeParameter('options', i, {}) as IDataObject;
-    return scraperApiRequest.call(this, {
-      method: 'POST',
-      url: '/v1/map',
-      body: pruneEmpty({ url, ...options }),
-    });
-  },
 
   async statistics(this: IExecuteFunctions, i: number): Promise<JsonObject> {
     const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
