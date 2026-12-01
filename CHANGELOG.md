@@ -7,7 +7,7 @@ The format is inspired by Keep a Changelog.
 ## [Unreleased]
 
 - **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.
-- New operations: Crawl → List Jobs, Crawl → Cancel, Map → List Jobs, Map → Get Job. Map → Discover URLs keeps its value, so existing workflows are unaffected.
+- New operations: Crawl → Get Many, Crawl → Cancel, Map → Get Many, Map → Get Job. Map → Discover URLs keeps its value, so existing workflows are unaffected.
 - Search → Engine now offers DuckDuckGo, Naver and Yahoo, matching the API. Brave is removed because the API does not accept it.
 - Extract → Run no longer sends `extract_links`, and Extract → List Jobs no longer offers a URL filter; the API specification has neither.
 - Search → Get Many (List Jobs) no longer offers a Query filter; the API does not accept one.
