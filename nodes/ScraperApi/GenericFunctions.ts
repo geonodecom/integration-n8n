@@ -107,7 +107,7 @@ export async function pollUntilComplete(
   const terminal = (opts.terminalStatuses ?? TERMINAL_STATUSES).map((s) => s.toLowerCase());
   const deadline = Date.now() + timeout;
 
-  while (true) {
+  for (;;) {
     const body = await scraperApiRequest.call(this, { method: 'GET', url: opts.jobUrl });
     const status = String((body as { status?: string }).status ?? '').toLowerCase();
     if (terminal.includes(status)) return body;

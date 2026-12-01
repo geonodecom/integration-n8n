@@ -15,7 +15,7 @@ export const crawlOperations: INodeProperties[] = [
     displayOptions: { show: { resource: ['crawl'] } },
     options: [
       {
-        name: 'Start Crawl',
+        name: 'Start',
         value: 'start',
         action: 'Start a crawl job',
         description: 'Crawl a website starting from a seed URL',

@@ -4,6 +4,10 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.4.1] - 2026-12-01
+
+- Passes `n8n-node lint` (n8n's lint for community nodes): the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource, and the job polling loop no longer uses a constant `while (true)`. Operation values are unchanged, so saved workflows keep working.
+
 ## [0.4.0] - 2026-12-01
 
 - **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.
