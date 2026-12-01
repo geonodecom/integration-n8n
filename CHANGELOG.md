@@ -15,6 +15,7 @@ The format is inspired by Keep a Changelog.
 - The "List …" operations are named "Get Many" (and Webhook "List Deliveries" "Get Many Deliveries") as n8n's UX guidelines ask. Operation values are unchanged, so saved workflows keep working.
 - Search → Options → Page is limited to 9, the API maximum (DuckDuckGo allows 5). Map → Options → Include Subdomains is off by default when you add it, as in the API.
 - Field placeholders start with "e.g." and every on/off field has a "Whether ..." description.
+- Build: icons are copied with Node.js instead of gulp; dev dependencies updated (n8n-workflow 3, @typescript-eslint/parser 8). Nothing changes in the published package.
 - Adds n8n codex files for the node and trigger (categories Development and Data & Storage, links to the Geonode n8n guide and API reference). The npm description now uses Geonode's approved listing copy.
 
 ## [0.3.2] - 2026-11-08
