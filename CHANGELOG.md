@@ -4,7 +4,7 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
-## [Unreleased]
+## [0.3.3] - 2026-12-01
 
 - **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.
 - New operations: Crawl → Get Many, Crawl → Cancel, Map → Get Many, Map → Get Job. Map → Discover URLs keeps its value, so existing workflows are unaffected.
