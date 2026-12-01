@@ -15,7 +15,7 @@ export const batchOperations: INodeProperties[] = [
     displayOptions: { show: { resource: ['batch'] } },
     options: [
       {
-        name: 'Start Batch',
+        name: 'Start',
         value: 'start',
         action: 'Start a batch extraction job',
         description: 'Queue many URLs for extraction in a single job',

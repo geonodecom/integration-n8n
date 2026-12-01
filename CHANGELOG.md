@@ -4,6 +4,11 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.4.1] - 2026-12-01
+
+- Passes n8n's lint for community nodes (`@n8n/node-cli` ESLint config) with no warnings: the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource. Operation values are unchanged, so saved workflows keep working.
+- `npm run lint` now runs that config with `--max-warnings 0`, so CI and the Publish workflow fail on any n8n lint warning. The old `eslint-plugin-n8n-nodes-base` setup (ESLint 8) is removed.
+
 ## [0.4.0] - 2026-12-01
 
 - **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.
