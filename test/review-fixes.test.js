@@ -3,6 +3,8 @@
 // Runs against the build output: `npm run build` first.
 // Covers the two findings of n8n's manual review (2026-12).
 const { test } = require('node:test');
+const { NodeApiError } = require('n8n-workflow');
+const { AxiosError } = require('axios');
 const assert = require('node:assert');
 
 const { scraperApiRequest } = require('../dist/nodes/ScraperApi/GenericFunctions');
@@ -17,9 +19,11 @@ function ctx(statusCode, staticData = {}) {
     helpers: {
       httpRequestWithAuthentication: async () => {
         if (statusCode === 200) return { body: { id: 'w1' } };
-        const e = new Error(`HTTP ${statusCode}`);
-        e.statusCode = statusCode;
-        throw e;
+        // Same shape n8n throws: NodeApiError around an AxiosError.
+        throw new NodeApiError(
+          { name: 'T', type: 't', typeVersion: 1 },
+          new AxiosError('fail', 'ERR', {}, {}, { status: statusCode, statusText: '', headers: {}, data: {}, config: {} }),
+        );
       },
     },
   };

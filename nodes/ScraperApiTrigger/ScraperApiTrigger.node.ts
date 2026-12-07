@@ -8,6 +8,7 @@ import {
   JsonObject,
   NodeApiError,
   NodeConnectionTypes,
+  NodeOperationError,
 } from 'n8n-workflow';
 
 import { scraperApiRequest } from '../ScraperApi/GenericFunctions';
@@ -107,7 +108,11 @@ export class ScraperApiTrigger implements INodeType {
 
       async create(this: IHookFunctions): Promise<boolean> {
         const webhookUrl = this.getNodeWebhookUrl('default');
-        if (!webhookUrl) return false;
+        // n8n ignores create()'s return value, so failures must throw or the workflow shows
+        // Active while nothing is registered.
+        if (!webhookUrl) {
+          throw new NodeOperationError(this.getNode(), 'n8n did not provide a webhook URL to register');
+        }
         const eventType = this.getNodeParameter('event_type') as string;
         const description = this.getNodeParameter('description', 'n8n workflow webhook') as string;
 
@@ -121,7 +126,15 @@ export class ScraperApiTrigger implements INodeType {
           },
         })) as { id?: string; secret?: string };
 
-        if (!response.id) return false;
+        if (!response.id) {
+          throw new NodeOperationError(this.getNode(), 'The API registered no webhook id');
+        }
+        if (!response.secret && (this.getNodeParameter('verifySignature', true) as boolean)) {
+          throw new NodeOperationError(
+            this.getNode(),
+            'The API returned no signing secret, so signatures cannot be verified',
+          );
+        }
 
         const webhookData = this.getWorkflowStaticData('node');
         webhookData.webhookId = response.id;
@@ -139,10 +152,14 @@ export class ScraperApiTrigger implements INodeType {
             url: `/v1/webhooks/${webhookData.webhookId}`,
           });
         } catch (error) {
-          // Deactivation still succeeds: the webhook may already be gone or the API unreachable.
-          this.logger.warn(
-            `Could not delete Geonode Scraper API webhook ${String(webhookData.webhookId)}: ${(error as Error).message}`,
-          );
+          // Deactivation still succeeds. Unless the webhook is already gone (404), keep its id:
+          // the next activation's checkExists then reuses it instead of leaking a registration.
+          if (String((error as { httpCode?: unknown }).httpCode) !== '404') {
+            this.logger.warn(
+              `Could not delete Geonode Scraper API webhook ${String(webhookData.webhookId)}: ${(error as Error).message}`,
+            );
+            return true;
+          }
         }
 
         delete webhookData.webhookId;

@@ -8,6 +8,7 @@ import {
   IWebhookFunctions,
   JsonObject,
   NodeApiError,
+  NodeOperationError,
   sleep,
 } from 'n8n-workflow';
 
@@ -53,9 +54,10 @@ export async function scraperApiRequest(
   const baseUrl = String(credentials.baseUrl).replace(/\/+$/, '');
   // Paths only: the API key must never reach a host other than the configured API (n8n review).
   if (!options.url.startsWith('/')) {
-    throw new NodeApiError(this.getNode(), {
-      message: `Refusing to send the API key to a non-API URL: ${options.url}`,
-    } as JsonObject);
+    throw new NodeOperationError(
+      this.getNode(),
+      `Refusing to send the API key to a non-API URL: ${options.url}`,
+    );
   }
 
   const requestOptions: IHttpRequestOptions = {
@@ -77,22 +79,26 @@ export async function scraperApiRequest(
       )) as { body: JsonObject };
       return response.body;
     } catch (error) {
+      // n8n's request helper throws a NodeApiError: the status is the string `httpCode` and the
+      // HTTP response (headers, body) is on `cause`, not on the error itself.
       const err = error as {
+        httpCode?: string | number | null;
         statusCode?: number;
-        httpCode?: number;
-        response?: { headers?: Record<string, unknown> };
+        cause?: { response?: HttpErrorResponse };
+        response?: HttpErrorResponse;
       };
-      const status = err.statusCode ?? err.httpCode;
+      const status = Number(err.httpCode ?? err.statusCode);
+      const res = err.cause?.response ?? err.response;
       // A 5xx on POST/PATCH may come after the API already created the job and charged for it,
       // so only 429 (rejected before any work) is retried for those.
       const isIdempotent = options.method !== 'POST' && options.method !== 'PATCH';
       const isRetryable =
         status === 429 ||
-        (isIdempotent && status !== undefined && status >= 500 && status < 600);
+        (isIdempotent && status >= 500 && status < 600);
 
       if (isRetryable && attempt < MAX_RETRY_ATTEMPTS) {
         const retryAfterMs = Math.min(
-          parseRetryAfter(err.response?.headers?.['retry-after']) ??
+          parseRetryAfter(res?.headers?.['retry-after']) ??
             DEFAULT_BACKOFF_MS * 2 ** (attempt - 1),
           MAX_RETRY_WAIT_MS,
         );
@@ -100,9 +106,31 @@ export async function scraperApiRequest(
         continue;
       }
 
-      throw new NodeApiError(this.getNode(), error as JsonObject);
+      const apiError = new NodeApiError(this.getNode(), error as JsonObject);
+      // n8n only reads `message` from the body; FastAPI validation errors use `detail`.
+      const apiMessage = apiErrorMessage(res?.data);
+      if (apiMessage) apiError.message = apiMessage;
+      throw apiError;
     }
   }
+}
+
+interface HttpErrorResponse {
+  headers?: Record<string, unknown>;
+  data?: unknown;
+}
+
+function apiErrorMessage(data: unknown): string | undefined {
+  if (!isPlainObject(data)) return undefined;
+  if (typeof data.message === 'string') return data.message;
+  const detail = data.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && isPlainObject(detail[0])) {
+    const { msg, loc } = detail[0] as { msg?: unknown; loc?: unknown };
+    if (typeof msg !== 'string') return undefined;
+    return Array.isArray(loc) ? `${loc.join('.')}: ${msg}` : msg;
+  }
+  return undefined;
 }
 
 export interface PollOptions {
@@ -123,12 +151,21 @@ export async function pollUntilComplete(
 
   while (true) {
     const body = await scraperApiRequest.call(this, { method: 'GET', url: opts.jobUrl });
-    const status = String((body as { status?: string }).status ?? '').toLowerCase();
+    const status = String((body as { status?: string } | undefined)?.status ?? '').toLowerCase();
+    if (status === 'failed') {
+      // A failed job is an error, so Continue On Fail and error workflows can handle it.
+      const reason = (body as { error?: unknown; message?: unknown }).error ?? body.message;
+      throw new NodeOperationError(
+        this.getNode(),
+        reason ? `The job failed: ${typeof reason === 'string' ? reason : JSON.stringify(reason)}` : 'The job failed',
+      );
+    }
     if (terminal.includes(status)) return body;
     if (Date.now() > deadline) {
-      throw new NodeApiError(this.getNode(), {
-        message: `Polling timed out after ${timeout}ms (last status: ${status || 'unknown'})`,
-      } as JsonObject);
+      throw new NodeOperationError(
+        this.getNode(),
+        `Polling timed out after ${timeout}ms (last status: ${status || 'unknown'})`,
+      );
     }
     await sleep(interval);
   }

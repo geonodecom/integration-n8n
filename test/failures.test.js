@@ -10,11 +10,20 @@ const { scraperApiRequest, pollUntilComplete } = require('../dist/nodes/ScraperA
 const { ScraperApi } = require('../dist/nodes/ScraperApi/ScraperApi.node');
 const { ScraperApiTrigger } = require('../dist/nodes/ScraperApiTrigger/ScraperApiTrigger.node');
 
-function httpError(statusCode, headers = {}) {
-  const e = new Error(`HTTP ${statusCode}`);
-  e.statusCode = statusCode;
-  e.response = { headers };
-  return e;
+const { NodeApiError } = require('n8n-workflow');
+const { AxiosError } = require('axios');
+
+// The exact shape n8n's httpRequestWithAuthentication throws: a NodeApiError wrapping an
+// AxiosError, with a string httpCode and the response on `cause`. A hand-made
+// {statusCode, response} object passed the tests while 429 was never retried in real n8n.
+function httpError(status, headers = {}, data = { message: `API said ${status}` }) {
+  const axiosError = new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST', {}, {}, {
+    status, statusText: '', headers, data, config: {},
+  });
+  return new NodeApiError({ name: 'Scraper', type: 't', typeVersion: 1 }, axiosError);
+}
+function networkError() {
+  return new NodeApiError({ name: 'Scraper', type: 't', typeVersion: 1 }, new AxiosError('socket hang up', 'ECONNRESET'));
 }
 
 // replies: list of functions or values, one per HTTP call; errors are thrown.
@@ -63,7 +72,7 @@ test('GET is retried on 5xx, then gives up with the API error after 5 attempts',
 });
 
 test('4xx other than 429 and network errors are not retried', async () => {
-  for (const err of [httpError(401), httpError(404), httpError(422), new Error('ECONNRESET')]) {
+  for (const err of [httpError(401), httpError(404), httpError(422), networkError()]) {
     const c = ctx([err]);
     await assert.rejects(scraperApiRequest.call(c, { method: 'GET', url: '/v1/statistics' }));
     assert.strictEqual(c.calls.length, 1, err.message);
@@ -89,10 +98,43 @@ test('polling stops at the timeout instead of running forever', async () => {
   );
 });
 
-test('polling returns a failed job instead of hanging', async () => {
-  const c = ctx([{ status: 'processing' }, { status: 'failed', error: 'x' }]);
-  const body = await pollUntilComplete.call(c, { jobUrl: '/v1/extract/j', intervalMs: 1, timeoutMs: 1000 });
-  assert.strictEqual(body.status, 'failed');
+test('polling: a failed job is an error with the reason, not a green result', async () => {
+  const c = ctx([{ status: 'processing' }, { status: 'failed', error: 'page returned 403' }]);
+  await assert.rejects(
+    pollUntilComplete.call(c, { jobUrl: '/v1/extract/j', intervalMs: 1, timeoutMs: 1000 }),
+    /The job failed: page returned 403/,
+  );
+});
+
+test('polling: an empty body does not crash with a TypeError', async () => {
+  const c = ctx([undefined]);
+  await assert.rejects(
+    pollUntilComplete.call(c, { jobUrl: '/v1/extract/j', intervalMs: 1, timeoutMs: 5 }),
+    /timed out/,
+  );
+});
+
+test('Retry-After from the real error is honoured', async () => {
+  const c = ctx([httpError(429, { 'retry-after': '1' }), { ok: 1 }]);
+  const t = Date.now();
+  await scraperApiRequest.call(c, { method: 'GET', url: '/v1/statistics' });
+  assert.ok(Date.now() - t >= 900, 'waited for Retry-After');
+});
+
+test('the API error text reaches the user, including FastAPI validation errors', async () => {
+  const cases = [
+    [{ code: 'insufficient_balance', message: 'Insufficient balance' }, 'Insufficient balance'],
+    [{ detail: [{ loc: ['body', 'url'], msg: 'URL must be public' }] }, 'body.url: URL must be public'],
+    [{ detail: 'Job not found' }, 'Job not found'],
+  ];
+  for (const [data, expected] of cases) {
+    const c = ctx([httpError(422, {}, data)]);
+    await assert.rejects(scraperApiRequest.call(c, { method: 'GET', url: '/v1/x' }), (e) => {
+      assert.strictEqual(e.message, expected);
+      assert.strictEqual(String(e.httpCode), '422');
+      return true;
+    });
+  }
 });
 
 function execCtx(replies, continueOnFail) {
@@ -107,14 +149,16 @@ function execCtx(replies, continueOnFail) {
 test('Continue On Fail: a failed item becomes an error item paired to its input', async () => {
   const [out] = await new ScraperApi().execute.call(execCtx([httpError(401), { ok: 1 }], true));
   assert.strictEqual(out.length, 2);
-  assert.ok(out[0].json.error);
+  assert.strictEqual(out[0].json.error, 'API said 401');
+  assert.strictEqual(out[0].json.httpCode, '401');
   assert.deepStrictEqual(out[0].pairedItem, { item: 0 });
   assert.deepStrictEqual(out[1].json, { ok: 1 });
 });
 
-test('without Continue On Fail the API error reaches the user as NodeApiError', async () => {
-  await assert.rejects(new ScraperApi().execute.call(execCtx([httpError(401)], false)), (e) => {
+test('without Continue On Fail the API error names the failing item', async () => {
+  await assert.rejects(new ScraperApi().execute.call(execCtx([{ ok: 1 }, httpError(401)], false)), (e) => {
     assert.strictEqual(e.constructor.name, 'NodeApiError');
+    assert.strictEqual(e.context.itemIndex, 1);
     return true;
   });
 });
@@ -156,14 +200,16 @@ function lifecycleCtx(replies, data) {
   return ctx(replies, {
     getWorkflowStaticData: () => data,
     getNodeWebhookUrl: () => 'https://n8n.example/webhook/x',
-    getNodeParameter: (_n, d) => d ?? 'job.completed',
+    getNodeParameter: (n, d) => (n === 'verifySignature' ? true : d ?? 'job.completed'),
   });
 }
 
-test('trigger create: no id in the response fails activation and stores nothing', async () => {
-  const data = {};
-  assert.strictEqual(await hooks.create.call(lifecycleCtx([{}], data)), false);
-  assert.deepStrictEqual(data, {});
+test('trigger create: no id or no secret fails activation and stores nothing', async () => {
+  for (const reply of [{}, { id: 'w1' }]) {
+    const data = {};
+    await assert.rejects(hooks.create.call(lifecycleCtx([reply], data)));
+    assert.deepStrictEqual(data, {});
+  }
 });
 
 test('trigger create: a 5xx is not retried, so no duplicate webhook is registered', async () => {
@@ -172,8 +218,17 @@ test('trigger create: a 5xx is not retried, so no duplicate webhook is registere
   assert.strictEqual(c.calls.length, 1);
 });
 
-test('trigger delete: API error still deactivates and clears local state', async () => {
+test('trigger delete: an API error deactivates but keeps the id for the next activation', async () => {
   const data = { webhookId: 'w1', secret: 's' };
-  assert.strictEqual(await hooks.delete.call(lifecycleCtx([httpError(500, { 'retry-after': '0' })], data)), true);
-  assert.deepStrictEqual(data, {});
+  const c = lifecycleCtx([httpError(401)], data);
+  assert.strictEqual(await hooks.delete.call(c), true);
+  assert.deepStrictEqual(data, { webhookId: 'w1', secret: 's' });
+});
+
+test('trigger delete: 404 or success clears the stored id', async () => {
+  for (const reply of [httpError(404), {}]) {
+    const data = { webhookId: 'w1', secret: 's' };
+    assert.strictEqual(await hooks.delete.call(lifecycleCtx([reply], data)), true);
+    assert.deepStrictEqual(data, {});
+  }
 });

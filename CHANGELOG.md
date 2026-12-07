@@ -11,6 +11,14 @@ The format is inspired by Keep a Changelog.
 - Fixes from n8n's manual verification review:
   - Trigger: when n8n checks whether the webhook still exists, only an HTTP 404 counts as "gone". Any other error (invalid key, rate limit, server or network error) now fails activation instead of silently registering a duplicate webhook and dropping the stored signing secret.
   - The API key is only ever sent to the configured API base URL. Waiting for an async Extract or Batch job now polls `/v1/<resource>/<job_id>` instead of the `status_url` returned by the API.
+- Errors and retries, found by testing against the errors n8n actually throws:
+  - HTTP 429 is now retried and `Retry-After` is honoured (capped at 60 seconds). Before, the status and headers were read from the wrong place, so a rate limit failed the item at once.
+  - Requests that start a job or change a webhook (POST, PATCH) are no longer retried on a 5xx, so a lost response cannot start and charge for the same job twice.
+  - The API's own error text is shown, including request validation errors (for example why a webhook URL was rejected), instead of n8n's generic message. With Continue On Fail, error items also carry `httpCode`.
+  - Errors name the failing input item.
+  - **Behaviour change:** with Wait for Completion, a job that ends `failed` now stops the node (or becomes an error item with Continue On Fail) instead of being returned as a normal result.
+  - Job and webhook IDs are URL-encoded, so an ID cannot change the request path.
+- Trigger: activation fails with a clear error when the API returns no webhook id or no signing secret, instead of showing Active while nothing fires. If deleting the webhook on deactivation fails for any reason other than 404, its id is kept so the next activation reuses it rather than leaving an orphan registration.
 
 ## [0.4.0] - 2026-12-01
 

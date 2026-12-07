@@ -93,17 +93,20 @@ export class ScraperApi implements INodeType {
         returnData.push({ json: response, pairedItem: { item: i } });
       } catch (error) {
         if (this.continueOnFail()) {
+          const httpCode = (error as { httpCode?: string | null }).httpCode;
           returnData.push({
-            json: { error: (error as Error).message },
+            json: { error: (error as Error).message, ...(httpCode ? { httpCode } : {}) },
             pairedItem: { item: i },
           });
           continue;
         }
-        // Both constructors return an error of their own class unchanged.
-        if (error instanceof NodeApiError) {
-          throw new NodeApiError(this.getNode(), error as unknown as JsonObject);
-        }
-        throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+        const wrapped =
+          error instanceof NodeApiError
+            ? new NodeApiError(this.getNode(), error as unknown as JsonObject)
+            : new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+        // Both constructors return an error of their own class unchanged, without the item index.
+        wrapped.context.itemIndex = i;
+        throw wrapped;
       }
     }
 
@@ -121,9 +124,7 @@ interface PollDefaults {
 function jobIdFrom(this: IExecuteFunctions, response: JsonObject): string {
   const jobId = (response as { job_id?: string }).job_id;
   if (!jobId) {
-    throw new NodeApiError(this.getNode(), {
-      message: 'The API accepted the job but returned no job_id to poll',
-    } as JsonObject);
+    throw new NodeOperationError(this.getNode(), 'The API accepted the job but returned no job_id to poll');
   }
   return encodeURIComponent(jobId);
 }
