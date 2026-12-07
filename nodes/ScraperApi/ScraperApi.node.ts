@@ -118,6 +118,16 @@ interface PollDefaults {
   timeoutMs: number;
 }
 
+function jobIdFrom(this: IExecuteFunctions, response: JsonObject): string {
+  const jobId = (response as { job_id?: string }).job_id;
+  if (!jobId) {
+    throw new NodeApiError(this.getNode(), {
+      message: 'The API accepted the job but returned no job_id to poll',
+    } as JsonObject);
+  }
+  return encodeURIComponent(jobId);
+}
+
 async function pollIfRequested(
   this: IExecuteFunctions,
   i: number,
@@ -156,9 +166,8 @@ const extractOps: Record<string, Handler> = {
     const waitForCompletion = isAsync && (this.getNodeParameter('waitForCompletion', i, true) as boolean);
     if (!waitForCompletion) return response;
 
-    const statusUrl =
-      (response as { status_url?: string }).status_url ??
-      `/v1/extract/${(response as { job_id?: string }).job_id}`;
+    // Built from job_id, not the returned status_url, so the API key only goes to the API host.
+    const statusUrl = `/v1/extract/${jobIdFrom.call(this, response)}`;
     return pollIfRequested.call(this, i, statusUrl, { intervalMs: 2000, timeoutMs: 300000 });
   },
 
@@ -234,9 +243,8 @@ const batchOps: Record<string, Handler> = {
     const waitForCompletion = this.getNodeParameter('waitForCompletion', i, false) as boolean;
     if (!waitForCompletion) return response;
 
-    const statusUrl =
-      (response as { status_url?: string }).status_url ??
-      `/v1/batch/${(response as { job_id?: string }).job_id}`;
+    // Built from job_id, not the returned status_url, so the API key only goes to the API host.
+    const statusUrl = `/v1/batch/${jobIdFrom.call(this, response)}`;
     return pollIfRequested.call(this, i, statusUrl, { intervalMs: 5000, timeoutMs: 900000 });
   },
 

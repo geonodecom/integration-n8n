@@ -8,6 +8,9 @@ The format is inspired by Keep a Changelog.
 
 - Passes n8n's lint for community nodes (`@n8n/node-cli` ESLint config) with no warnings: the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource. Operation values are unchanged, so saved workflows keep working.
 - `npm run lint` now runs that config with `--max-warnings 0`, so CI and the Publish workflow fail on any n8n lint warning. The old `eslint-plugin-n8n-nodes-base` setup (ESLint 8) is removed.
+- Fixes from n8n's manual verification review:
+  - Trigger: when n8n checks whether the webhook still exists, only an HTTP 404 counts as "gone". Any other error (invalid key, rate limit, server or network error) now fails activation instead of silently registering a duplicate webhook and dropping the stored signing secret.
+  - The API key is only ever sent to the configured API base URL. Waiting for an async Extract or Batch job now polls `/v1/<resource>/<job_id>` instead of the `status_url` returned by the API.
 
 ## [0.4.0] - 2026-12-01
 

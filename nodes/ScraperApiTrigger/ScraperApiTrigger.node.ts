@@ -6,6 +6,7 @@ import {
   IWebhookFunctions,
   IWebhookResponseData,
   JsonObject,
+  NodeApiError,
   NodeConnectionTypes,
 } from 'n8n-workflow';
 
@@ -90,7 +91,12 @@ export class ScraperApiTrigger implements INodeType {
             url: `/v1/webhooks/${webhookData.webhookId}`,
           });
           return true;
-        } catch {
+        } catch (error) {
+          // Only a 404 means the webhook is gone. Anything else (bad key, rate limit, outage)
+          // must fail activation: returning false would register a duplicate and lose the secret.
+          if (String((error as { httpCode?: unknown }).httpCode) !== '404') {
+            throw new NodeApiError(this.getNode(), error as JsonObject);
+          }
           delete webhookData.webhookId;
           delete webhookData.secret;
           return false;

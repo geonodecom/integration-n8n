@@ -49,11 +49,16 @@ export async function scraperApiRequest(
 ): Promise<JsonObject> {
   const credentials = await this.getCredentials('scraperApiApi');
   const baseUrl = String(credentials.baseUrl).replace(/\/+$/, '');
-  const isAbsoluteUrl = /^https?:\/\//i.test(options.url);
+  // Paths only: the API key must never reach a host other than the configured API (n8n review).
+  if (!options.url.startsWith('/')) {
+    throw new NodeApiError(this.getNode(), {
+      message: `Refusing to send the API key to a non-API URL: ${options.url}`,
+    } as JsonObject);
+  }
 
   const requestOptions: IHttpRequestOptions = {
     method: options.method,
-    url: isAbsoluteUrl ? options.url : `${baseUrl}${options.url}`,
+    url: `${baseUrl}${options.url}`,
     body: options.body,
     qs: options.qs,
     headers: { ...CLIENT_HEADERS },
