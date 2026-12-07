@@ -26,6 +26,8 @@ function isValidSignature(secret: string, rawBody: Buffer | string, providedHead
   try {
     return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(provided, 'hex'));
   } catch {
+    // A header with non-hex characters decodes to a shorter buffer and timingSafeEqual throws:
+    // that is a wrong signature, so the request is rejected.
     return false;
   }
 }
