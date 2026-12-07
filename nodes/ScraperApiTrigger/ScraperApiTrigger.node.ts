@@ -204,7 +204,12 @@ export class ScraperApiTrigger implements INodeType {
     }
 
     return {
-      workflowData: [this.helpers.returnJsonArray([{ headers, body }])],
+      // The signature is left out: anyone who can read the execution could replay the delivery.
+      workflowData: [
+        this.helpers.returnJsonArray([
+          { headers: { ...headers, [SIGNATURE_HEADER]: undefined }, body },
+        ]),
+      ],
     };
   }
 }

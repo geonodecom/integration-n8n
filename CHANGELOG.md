@@ -16,8 +16,12 @@ The format is inspired by Keep a Changelog.
   - Requests that start a job or change a webhook (POST, PATCH) are no longer retried on a 5xx, so a lost response cannot start and charge for the same job twice.
   - The API's own error text is shown, including request validation errors (for example why a webhook URL was rejected), instead of n8n's generic message. With Continue On Fail, error items also carry `httpCode`.
   - Errors name the failing input item.
-  - **Behaviour change:** with Wait for Completion, a job that ends `failed` now stops the node (or becomes an error item with Continue On Fail) instead of being returned as a normal result.
+  - **Behaviour change:** with Wait for Completion, an Extract job that ends `failed` now stops the node (or becomes an error item with Continue On Fail) instead of being returned as a normal result. A failed Batch is still returned as a result, because URLs that completed before the failure are billed and kept.
+  - When waiting for a job fails (timeout, failed job, status request errors), the error starts with the job id and Continue On Fail items carry `job_id`, so the result can still be fetched with Get Job / Get Status.
+  - Batch → Start with Wait for Completion returns every result. Before, it returned only the API's first page of 10.
   - Job and webhook IDs are URL-encoded, so an ID cannot change the request path.
+- The node shows a notice that Retry On Fail re-runs every input item and starts a new billed job for each.
+- Webhook → Rotate Secret warns not to use it on a webhook created by the trigger. The trigger's output no longer includes the `X-Webhook-Signature` header.
 - Trigger: activation fails with a clear error when the API returns no webhook id or no signing secret, instead of showing Active while nothing fires. If deleting the webhook on deactivation fails for any reason other than 404, its id is kept so the next activation reuses it rather than leaving an orphan registration.
 
 ## [0.4.0] - 2026-12-01

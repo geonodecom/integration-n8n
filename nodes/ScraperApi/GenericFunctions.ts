@@ -4,6 +4,7 @@ import {
   IHookFunctions,
   IHttpRequestMethods,
   IHttpRequestOptions,
+  INode,
   ILoadOptionsFunctions,
   IWebhookFunctions,
   JsonObject,
@@ -134,6 +135,7 @@ function apiErrorMessage(data: unknown): string | undefined {
 }
 
 export interface PollOptions {
+  jobId: string;
   jobUrl: string;
   intervalMs?: number;
   timeoutMs?: number;
@@ -149,26 +151,40 @@ export async function pollUntilComplete(
   const terminal = (opts.terminalStatuses ?? TERMINAL_STATUSES).map((s) => s.toLowerCase());
   const deadline = Date.now() + timeout;
 
-  while (true) {
-    const body = await scraperApiRequest.call(this, { method: 'GET', url: opts.jobUrl });
-    const status = String((body as { status?: string } | undefined)?.status ?? '').toLowerCase();
-    if (status === 'failed') {
-      // A failed job is an error, so Continue On Fail and error workflows can handle it.
-      const reason = (body as { error?: unknown; message?: unknown }).error ?? body.message;
-      throw new NodeOperationError(
-        this.getNode(),
-        reason ? `The job failed: ${typeof reason === 'string' ? reason : JSON.stringify(reason)}` : 'The job failed',
-      );
+  try {
+    while (true) {
+      const body = await scraperApiRequest.call(this, { method: 'GET', url: opts.jobUrl });
+      const status = String((body as { status?: string } | undefined)?.status ?? '').toLowerCase();
+      if (terminal.includes(status)) return body;
+      if (Date.now() > deadline) {
+        throw new NodeOperationError(
+          this.getNode(),
+          `Polling timed out after ${timeout}ms (last status: ${status || 'unknown'})`,
+        );
+      }
+      await sleep(interval);
     }
-    if (terminal.includes(status)) return body;
-    if (Date.now() > deadline) {
-      throw new NodeOperationError(
-        this.getNode(),
-        `Polling timed out after ${timeout}ms (last status: ${status || 'unknown'})`,
-      );
-    }
-    await sleep(interval);
+  } catch (error) {
+    // The job keeps running and is billed: the user needs its id to fetch the result later.
+    throw withJobId(this.getNode(), error, opts.jobId);
   }
+}
+
+/** Prefixes the error with the job id and stores it in `context.job_id`. */
+export function withJobId(
+  node: INode,
+  error: unknown,
+  jobId: string,
+): NodeApiError | NodeOperationError {
+  const wrapped =
+    error instanceof NodeApiError
+      ? error
+      : new NodeOperationError(node, error as Error);
+  if (wrapped.context.job_id === undefined) {
+    wrapped.message = `Job ${jobId}: ${wrapped.message}`;
+    wrapped.context.job_id = jobId;
+  }
+  return wrapped;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

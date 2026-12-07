@@ -58,7 +58,9 @@ On activation, the node registers n8n's webhook URL with the Scraper API. On dea
 
 ## Errors and retries
 
-The node retries a request that gets HTTP 429, up to 5 attempts in total, with growing pauses and respecting the API's `Retry-After` header (at most 60 seconds per pause). A 5xx is retried the same way for reads and deletes, but not for requests that start a job or change a webhook, because the API may already have done the work and charged for it. With **Wait for Completion**, a job that ends with status `failed` stops the node with the job's error. Other errors stop the node and show the API's message: for example 401 for a wrong key, 402 when the balance is too low, or 422 when a page could not be extracted. The [error handling guide](https://docs.geonode.com/docs/scraper-api/troubleshooting/error-handling) explains each status.
+The node retries a request that gets HTTP 429, up to 5 attempts in total, with growing pauses and respecting the API's `Retry-After` header (at most 60 seconds per pause). A 5xx is retried the same way for reads and deletes, but not for requests that start a job or change a webhook, because the API may already have done the work and charged for it. With **Wait for Completion**, an Extract job that ends with status `failed` stops the node with the job's error; a failed Batch is returned with the results of the URLs that did complete. If waiting fails, the error names the job id so you can fetch the result later with Get Job or Get Status.
+
+Do not turn on **Retry On Fail** in the node's settings for operations that start jobs: n8n then re-runs every input item, and each run starts and bills a new job. Use **On Error → Continue** and handle the error items instead. Other errors stop the node and show the API's message: for example 401 for a wrong key, 402 when the balance is too low, or 422 when a page could not be extracted. The [error handling guide](https://docs.geonode.com/docs/scraper-api/troubleshooting/error-handling) explains each status.
 
 ## Versions and support
 

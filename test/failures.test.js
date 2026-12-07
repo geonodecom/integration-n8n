@@ -93,23 +93,81 @@ test('user-supplied IDs cannot change the request path', async () => {
 test('polling stops at the timeout instead of running forever', async () => {
   const c = ctx([{ status: 'processing' }]);
   await assert.rejects(
-    pollUntilComplete.call(c, { jobUrl: '/v1/extract/j', intervalMs: 10, timeoutMs: 50 }),
+    pollUntilComplete.call(c, { jobId: 'j', jobUrl: '/v1/extract/j', intervalMs: 10, timeoutMs: 50 }),
     /timed out/,
   );
 });
 
-test('polling: a failed job is an error with the reason, not a green result', async () => {
-  const c = ctx([{ status: 'processing' }, { status: 'failed', error: 'page returned 403' }]);
-  await assert.rejects(
-    pollUntilComplete.call(c, { jobUrl: '/v1/extract/j', intervalMs: 1, timeoutMs: 1000 }),
-    /The job failed: page returned 403/,
+function runNode(params, replies, continueOnFail = false) {
+  const c = ctx(replies, {
+    getInputData: () => [{ json: {} }],
+    getNodeParameter: (name, _i, dflt) => (name in params ? params[name] : dflt),
+    continueOnFail: () => continueOnFail,
+  });
+  return { c, run: () => new ScraperApi().execute.call(c) };
+}
+const asyncExtract = {
+  resource: 'extract', operation: 'run', url: 'https://a.example', processing_mode: 'async',
+  pollIntervalMs: 1, pollTimeoutMs: 1000,
+};
+
+test('extract: a failed job is an error with the reason and the job id', async () => {
+  const { run } = runNode(asyncExtract, [{ job_id: 'J1' }, { status: 'failed', error: 'page returned 403' }]);
+  await assert.rejects(run(), (e) => {
+    assert.strictEqual(e.message, 'Job J1: The job failed: page returned 403');
+    assert.strictEqual(e.context.job_id, 'J1');
+    return true;
+  });
+});
+
+test('extract: polling timeout keeps the job id, and Continue On Fail outputs it', async () => {
+  const { run } = runNode({ ...asyncExtract, pollTimeoutMs: 5 }, [{ job_id: 'J2' }, { status: 'processing' }], true);
+  const [out] = await run();
+  assert.match(out[0].json.error, /^Job J2: Polling timed out/);
+  assert.strictEqual(out[0].json.job_id, 'J2');
+});
+
+test('extract: a status request that keeps failing keeps the job id', async () => {
+  await assert.rejects(runNode(asyncExtract, [{ job_id: 'J3' }, httpError(401)]).run(), (e) => {
+    assert.strictEqual(e.message, 'Job J3: API said 401');
+    return true;
+  });
+});
+
+const batchStart = { resource: 'batch', operation: 'start', urls: ['u'], waitForCompletion: true, pollIntervalMs: 1, pollTimeoutMs: 1000 };
+const page = (n, from) => Array.from({ length: n }, (_, k) => ({ input_index: from + k }));
+
+test('batch: Wait for Completion returns every result page, not the first 10', async () => {
+  const { c, run } = runNode(batchStart, [
+    { job_id: 'B1' },
+    { status: 'completed', total_urls: 120, results: page(50, 0) },
+    { results: page(50, 50) },
+    { results: page(20, 100) },
+  ]);
+  const [out] = await run();
+  assert.strictEqual(out[0].json.results.length, 120);
+  assert.match(c.calls[1].url, /page=1&page_size=50/);
+  assert.strictEqual(c.calls.length, 4);
+});
+
+test('batch: a failed batch keeps the results of URLs that completed', async () => {
+  const { run } = runNode(batchStart, [{ job_id: 'B2' }, { status: 'failed', total_urls: 3, results: page(3, 0) }]);
+  const [out] = await run();
+  assert.strictEqual(out[0].json.status, 'failed');
+  assert.strictEqual(out[0].json.results.length, 3);
+});
+
+test('trigger output does not carry the signature header', async () => {
+  const r = await new ScraperApiTrigger().webhook.call(
+    hookCtx('s', { 'x-webhook-signature': sign('s', '{"a":1}') }, '{"a":1}'),
   );
+  assert.strictEqual(r.workflowData[0][0].json.headers['x-webhook-signature'], undefined);
 });
 
 test('polling: an empty body does not crash with a TypeError', async () => {
   const c = ctx([undefined]);
   await assert.rejects(
-    pollUntilComplete.call(c, { jobUrl: '/v1/extract/j', intervalMs: 1, timeoutMs: 5 }),
+    pollUntilComplete.call(c, { jobId: 'j', jobUrl: '/v1/extract/j', intervalMs: 1, timeoutMs: 5 }),
     /timed out/,
   );
 });

@@ -15,6 +15,7 @@ import {
   pollUntilComplete,
   pruneEmpty,
   scraperApiRequest,
+  withJobId,
 } from './GenericFunctions';
 
 import { extractFields, extractOperations } from './descriptions/ExtractDescription';
@@ -60,6 +61,13 @@ export class ScraperApi implements INodeType {
         ],
         default: 'extract',
       },
+      {
+        displayName:
+          'Retry On Fail in this node\'s settings re-runs every input item, and each run starts and bills a new job. To handle failures without paying twice, use On Error → Continue instead.',
+        name: 'billingNotice',
+        type: 'notice',
+        default: '',
+      },
       ...extractOperations,
       ...extractFields,
       ...searchOperations,
@@ -94,8 +102,13 @@ export class ScraperApi implements INodeType {
       } catch (error) {
         if (this.continueOnFail()) {
           const httpCode = (error as { httpCode?: string | null }).httpCode;
+          const jobId = (error as { context?: { job_id?: string } }).context?.job_id;
           returnData.push({
-            json: { error: (error as Error).message, ...(httpCode ? { httpCode } : {}) },
+            json: {
+              error: (error as Error).message,
+              ...(httpCode ? { httpCode } : {}),
+              ...(jobId ? { job_id: jobId } : {}),
+            },
             pairedItem: { item: i },
           });
           continue;
@@ -126,18 +139,44 @@ function jobIdFrom(this: IExecuteFunctions, response: JsonObject): string {
   if (!jobId) {
     throw new NodeOperationError(this.getNode(), 'The API accepted the job but returned no job_id to poll');
   }
-  return encodeURIComponent(jobId);
+  return jobId;
 }
 
 async function pollIfRequested(
   this: IExecuteFunctions,
   i: number,
+  jobId: string,
   jobUrl: string,
   defaults: PollDefaults,
 ): Promise<JsonObject> {
   const intervalMs = this.getNodeParameter('pollIntervalMs', i, defaults.intervalMs) as number;
   const timeoutMs = this.getNodeParameter('pollTimeoutMs', i, defaults.timeoutMs) as number;
-  return pollUntilComplete.call(this, { jobUrl, intervalMs, timeoutMs });
+  return pollUntilComplete.call(this, { jobId, jobUrl, intervalMs, timeoutMs });
+}
+
+const BATCH_PAGE_SIZE = 50; // the API's maximum
+
+/** Reads every result page of a finished batch; the status call returns one page only. */
+async function allBatchResults(
+  this: IExecuteFunctions,
+  jobId: string,
+  firstPage: JsonObject,
+): Promise<JsonObject> {
+  const results = [...((firstPage.results as JsonObject[] | undefined) ?? [])];
+  const total = Number(firstPage.total_urls ?? 0);
+  try {
+    for (let page = 2; (page - 1) * BATCH_PAGE_SIZE < total; page++) {
+      const next = await scraperApiRequest.call(this, {
+        method: 'GET',
+        url: `/v1/batch/${encodeURIComponent(jobId)}`,
+        qs: { page, page_size: BATCH_PAGE_SIZE },
+      });
+      results.push(...((next.results as JsonObject[] | undefined) ?? []));
+    }
+  } catch (error) {
+    throw withJobId(this.getNode(), error, jobId);
+  }
+  return { ...firstPage, results };
 }
 
 // ---------- handlers ----------
@@ -168,8 +207,18 @@ const extractOps: Record<string, Handler> = {
     if (!waitForCompletion) return response;
 
     // Built from job_id, not the returned status_url, so the API key only goes to the API host.
-    const statusUrl = `/v1/extract/${jobIdFrom.call(this, response)}`;
-    return pollIfRequested.call(this, i, statusUrl, { intervalMs: 2000, timeoutMs: 300000 });
+    const jobId = jobIdFrom.call(this, response);
+    const job = await pollIfRequested.call(this, i, jobId, `/v1/extract/${encodeURIComponent(jobId)}`, {
+      intervalMs: 2000,
+      timeoutMs: 300000,
+    });
+    if (String(job.status).toLowerCase() === 'failed') {
+      // An extract job has one result, so `failed` means nothing to return; the user sees why.
+      const reason = (job as { error?: unknown; message?: unknown }).error ?? job.message;
+      const text = typeof reason === 'string' ? reason : reason ? JSON.stringify(reason) : 'no reason given';
+      throw withJobId(this.getNode(), new Error(`The job failed: ${text}`), jobId);
+    }
+    return job;
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
@@ -245,8 +294,16 @@ const batchOps: Record<string, Handler> = {
     if (!waitForCompletion) return response;
 
     // Built from job_id, not the returned status_url, so the API key only goes to the API host.
-    const statusUrl = `/v1/batch/${jobIdFrom.call(this, response)}`;
-    return pollIfRequested.call(this, i, statusUrl, { intervalMs: 5000, timeoutMs: 900000 });
+    // A failed batch is returned as is: URLs that completed before the failure are billed and kept.
+    const jobId = jobIdFrom.call(this, response);
+    const firstPage = await pollIfRequested.call(
+      this,
+      i,
+      jobId,
+      `/v1/batch/${encodeURIComponent(jobId)}?page=1&page_size=${BATCH_PAGE_SIZE}`,
+      { intervalMs: 5000, timeoutMs: 900000 },
+    );
+    return allBatchResults.call(this, jobId, firstPage);
   },
 
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
@@ -260,6 +317,7 @@ const batchOps: Record<string, Handler> = {
       return pollIfRequested.call(
         this,
         i,
+        decodeURIComponent(jobId),
         `${jobUrl}?page=${page}&page_size=${pageSize}`,
         { intervalMs: 5000, timeoutMs: 900000 },
       );
@@ -314,6 +372,7 @@ const crawlOps: Record<string, Handler> = {
       return pollIfRequested.call(
         this,
         i,
+        decodeURIComponent(jobId),
         `${jobUrl}?page=${page}&page_size=${pageSize}`,
         { intervalMs: 5000, timeoutMs: 600000 },
       );
