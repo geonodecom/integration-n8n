@@ -172,7 +172,7 @@ const extractOps: Record<string, Handler> = {
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/extract/${jobId}` });
   },
 
@@ -203,7 +203,7 @@ const searchOps: Record<string, Handler> = {
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/search/${jobId}` });
   },
 
@@ -249,7 +249,7 @@ const batchOps: Record<string, Handler> = {
   },
 
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     const page = this.getNodeParameter('page', i, 1) as number;
     const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
@@ -282,7 +282,7 @@ const batchOps: Record<string, Handler> = {
   },
 
   async cancel(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/batch/${jobId}` });
   },
 };
@@ -303,7 +303,7 @@ const crawlOps: Record<string, Handler> = {
   },
 
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     const page = this.getNodeParameter('page', i, 1) as number;
     const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
@@ -336,7 +336,7 @@ const crawlOps: Record<string, Handler> = {
   },
 
   async cancel(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/crawl/${jobId}` });
   },
 };
@@ -353,7 +353,7 @@ const mapOps: Record<string, Handler> = {
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/map/${jobId}` });
   },
 
@@ -390,24 +390,24 @@ const webhookOps: Record<string, Handler> = {
   },
 
   async get(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/webhooks/${id}` });
   },
 
   async update(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     const body = pruneEmpty(this.getNodeParameter('updateFields', i, {}) as IDataObject);
     return scraperApiRequest.call(this, { method: 'PATCH', url: `/v1/webhooks/${id}`, body });
   },
 
   async delete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     await scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/webhooks/${id}` });
     return { deleted: true };
   },
 
   async rotateSecret(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     return scraperApiRequest.call(this, {
       method: 'POST',
       url: `/v1/webhooks/${id}/rotate-secret`,
@@ -415,7 +415,7 @@ const webhookOps: Record<string, Handler> = {
   },
 
   async listDeliveries(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     const page = this.getNodeParameter('page', i, 1) as number;
     const pageSize = this.getNodeParameter('page_size', i, 100) as number;
     const status = this.getNodeParameter('deliveryStatus', i, '') as string;

@@ -31,6 +31,8 @@ export interface ScraperApiRequestOptions {
 
 const MAX_RETRY_ATTEMPTS = 5;
 const DEFAULT_BACKOFF_MS = 1000;
+// A large Retry-After must not hold the execution for minutes or hours.
+const MAX_RETRY_WAIT_MS = 60_000;
 const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'];
 
 function parseRetryAfter(value: unknown): number | null {
@@ -81,12 +83,19 @@ export async function scraperApiRequest(
         response?: { headers?: Record<string, unknown> };
       };
       const status = err.statusCode ?? err.httpCode;
-      const isRetryable = status === 429 || (status !== undefined && status >= 500 && status < 600);
+      // A 5xx on POST/PATCH may come after the API already created the job and charged for it,
+      // so only 429 (rejected before any work) is retried for those.
+      const isIdempotent = options.method !== 'POST' && options.method !== 'PATCH';
+      const isRetryable =
+        status === 429 ||
+        (isIdempotent && status !== undefined && status >= 500 && status < 600);
 
       if (isRetryable && attempt < MAX_RETRY_ATTEMPTS) {
-        const retryAfterMs =
+        const retryAfterMs = Math.min(
           parseRetryAfter(err.response?.headers?.['retry-after']) ??
-          DEFAULT_BACKOFF_MS * 2 ** (attempt - 1);
+            DEFAULT_BACKOFF_MS * 2 ** (attempt - 1),
+          MAX_RETRY_WAIT_MS,
+        );
         await sleep(retryAfterMs);
         continue;
       }
