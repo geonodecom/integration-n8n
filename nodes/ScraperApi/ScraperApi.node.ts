@@ -61,13 +61,6 @@ export class ScraperApi implements INodeType {
         ],
         default: 'extract',
       },
-      {
-        displayName:
-          'Retry On Fail in this node\'s settings re-runs every input item, and each run starts and bills a new job. To handle failures without paying twice, use On Error → Continue instead.',
-        name: 'billingNotice',
-        type: 'notice',
-        default: '',
-      },
       ...extractOperations,
       ...extractFields,
       ...searchOperations,
