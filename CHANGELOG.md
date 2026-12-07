@@ -4,6 +4,25 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.4.1] - 2026-12-01
+
+- Passes n8n's lint for community nodes (`@n8n/node-cli` ESLint config) with no warnings: the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource. Operation values are unchanged, so saved workflows keep working.
+- `npm run lint` now runs that config with `--max-warnings 0`, so CI and the Publish workflow fail on any n8n lint warning. The old `eslint-plugin-n8n-nodes-base` setup (ESLint 8) is removed.
+- Fixes from n8n's manual verification review:
+  - Trigger: when n8n checks whether the webhook still exists, only an HTTP 404 counts as "gone". Any other error (invalid key, rate limit, server or network error) now fails activation instead of silently registering a duplicate webhook and dropping the stored signing secret.
+  - The API key is only ever sent to the configured API base URL. Waiting for an async Extract or Batch job now polls `/v1/<resource>/<job_id>` instead of the `status_url` returned by the API.
+- Errors and retries, found by testing against the errors n8n actually throws:
+  - HTTP 429 is now retried and `Retry-After` is honoured (capped at 60 seconds). Before, the status and headers were read from the wrong place, so a rate limit failed the item at once.
+  - Requests that start a job or change a webhook (POST, PATCH) are no longer retried on a 5xx, so a lost response cannot start the same job twice.
+  - The API's own error text is shown, including request validation errors (for example why a webhook URL was rejected), instead of n8n's generic message. With Continue On Fail, error items also carry `httpCode`.
+  - Errors name the failing input item.
+  - **Behaviour change:** with Wait for Completion, an Extract job that ends `failed` now stops the node (or becomes an error item with Continue On Fail) instead of being returned as a normal result. A failed Batch is still returned as a result, because URLs that completed before the failure are billed and kept.
+  - When waiting for a job fails (timeout, failed job, status request errors), the error starts with the job id and Continue On Fail items carry `job_id`, so the result can still be fetched with Get Job / Get Status.
+  - Batch → Start with Wait for Completion returns every result. Before, it returned only the API's first page of 10.
+  - Job and webhook IDs are URL-encoded, so an ID cannot change the request path.
+- Webhook → Rotate Secret warns not to use it on a webhook created by the trigger. The trigger's output no longer includes the `X-Webhook-Signature` header.
+- Trigger: activation fails with a clear error when the API returns no webhook id or no signing secret, instead of showing Active while nothing fires. If deleting the webhook on deactivation fails for any reason other than 404, its id is kept so the next activation reuses it rather than leaving an orphan registration.
+
 ## [0.4.0] - 2026-12-01
 
 - **Breaking output change:** Webhook → Delete now returns `{ "deleted": true }` instead of `{ "success": true, "id": ... }`, as n8n's UX guidelines ask. Workflows that read `success` or `id` from this output need updating.

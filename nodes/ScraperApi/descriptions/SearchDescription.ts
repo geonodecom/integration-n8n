@@ -14,7 +14,7 @@ export const searchOperations: INodeProperties[] = [
     displayOptions: { show: { resource: ['search'] } },
     options: [
       {
-        name: 'Run Search',
+        name: 'Run',
         value: 'run',
         action: 'Run a search query',
         description: 'Search the web and return ranked results',

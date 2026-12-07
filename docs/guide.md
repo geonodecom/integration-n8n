@@ -58,7 +58,9 @@ On activation, the node registers n8n's webhook URL with the Scraper API. On dea
 
 ## Errors and retries
 
-The node retries a request that gets HTTP 429 or a 5xx, up to 5 attempts in total, with growing pauses and respecting the API's `Retry-After` header. Other errors stop the node and show the API's message: for example 401 for a wrong key, 402 when the balance is too low, or 422 when a page could not be extracted. The [error handling guide](https://docs.geonode.com/docs/scraper-api/troubleshooting/error-handling) explains each status.
+The node retries a request that gets HTTP 429, up to 5 attempts in total, with growing pauses and respecting the API's `Retry-After` header (at most 60 seconds per pause). A 5xx is retried the same way for reads and deletes, but not for requests that start a job or change a webhook, because the API may already have done the work and charged for it. With **Wait for Completion**, an Extract job that ends with status `failed` stops the node with the job's error; a failed Batch is returned with the results of the URLs that did complete. If waiting fails, the error names the job id so you can fetch the result later with Get Job or Get Status.
+
+For operations that start jobs, prefer **On Error → Continue** over **Retry On Fail**: Retry On Fail re-runs every input item of the node, including the ones that already started a job. With Continue, only the failed items come out as error items, and each one carries `job_id` when a job was started. Other errors stop the node and show the API's message: for example 401 for a wrong key, 402 when the balance is too low, or 422 when a page could not be extracted. The [error handling guide](https://docs.geonode.com/docs/scraper-api/troubleshooting/error-handling) explains each status.
 
 ## Versions and support
 

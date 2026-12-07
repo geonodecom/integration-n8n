@@ -4,10 +4,12 @@ import {
   IHookFunctions,
   IHttpRequestMethods,
   IHttpRequestOptions,
+  INode,
   ILoadOptionsFunctions,
   IWebhookFunctions,
   JsonObject,
   NodeApiError,
+  NodeOperationError,
   sleep,
 } from 'n8n-workflow';
 
@@ -31,6 +33,8 @@ export interface ScraperApiRequestOptions {
 
 const MAX_RETRY_ATTEMPTS = 5;
 const DEFAULT_BACKOFF_MS = 1000;
+// A large Retry-After must not hold the execution for minutes or hours.
+const MAX_RETRY_WAIT_MS = 60_000;
 const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'];
 
 function parseRetryAfter(value: unknown): number | null {
@@ -49,11 +53,17 @@ export async function scraperApiRequest(
 ): Promise<JsonObject> {
   const credentials = await this.getCredentials('scraperApiApi');
   const baseUrl = String(credentials.baseUrl).replace(/\/+$/, '');
-  const isAbsoluteUrl = /^https?:\/\//i.test(options.url);
+  // Paths only: the API key must never reach a host other than the configured API (n8n review).
+  if (!options.url.startsWith('/')) {
+    throw new NodeOperationError(
+      this.getNode(),
+      `Refusing to send the API key to a non-API URL: ${options.url}`,
+    );
+  }
 
   const requestOptions: IHttpRequestOptions = {
     method: options.method,
-    url: isAbsoluteUrl ? options.url : `${baseUrl}${options.url}`,
+    url: `${baseUrl}${options.url}`,
     body: options.body,
     qs: options.qs,
     headers: { ...CLIENT_HEADERS },
@@ -70,28 +80,62 @@ export async function scraperApiRequest(
       )) as { body: JsonObject };
       return response.body;
     } catch (error) {
+      // n8n's request helper throws a NodeApiError: the status is the string `httpCode` and the
+      // HTTP response (headers, body) is on `cause`, not on the error itself.
       const err = error as {
+        httpCode?: string | number | null;
         statusCode?: number;
-        httpCode?: number;
-        response?: { headers?: Record<string, unknown> };
+        cause?: { response?: HttpErrorResponse };
+        response?: HttpErrorResponse;
       };
-      const status = err.statusCode ?? err.httpCode;
-      const isRetryable = status === 429 || (status !== undefined && status >= 500 && status < 600);
+      const status = Number(err.httpCode ?? err.statusCode);
+      const res = err.cause?.response ?? err.response;
+      // A 5xx on POST/PATCH may come after the API already created the job and charged for it,
+      // so only 429 (rejected before any work) is retried for those.
+      const isIdempotent = options.method !== 'POST' && options.method !== 'PATCH';
+      const isRetryable =
+        status === 429 ||
+        (isIdempotent && status >= 500 && status < 600);
 
       if (isRetryable && attempt < MAX_RETRY_ATTEMPTS) {
-        const retryAfterMs =
-          parseRetryAfter(err.response?.headers?.['retry-after']) ??
-          DEFAULT_BACKOFF_MS * 2 ** (attempt - 1);
+        const retryAfterMs = Math.min(
+          parseRetryAfter(res?.headers?.['retry-after']) ??
+            DEFAULT_BACKOFF_MS * 2 ** (attempt - 1),
+          MAX_RETRY_WAIT_MS,
+        );
         await sleep(retryAfterMs);
         continue;
       }
 
-      throw new NodeApiError(this.getNode(), error as JsonObject);
+      const apiError = new NodeApiError(this.getNode(), error as JsonObject);
+      // n8n only reads `message` from the body; FastAPI validation errors use `detail`.
+      const apiMessage = apiErrorMessage(res?.data);
+      if (apiMessage) apiError.message = apiMessage;
+      throw apiError;
     }
   }
 }
 
+interface HttpErrorResponse {
+  headers?: Record<string, unknown>;
+  data?: unknown;
+}
+
+function apiErrorMessage(data: unknown): string | undefined {
+  if (!isPlainObject(data)) return undefined;
+  if (typeof data.message === 'string') return data.message;
+  const detail = data.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && isPlainObject(detail[0])) {
+    const { msg, loc } = detail[0] as { msg?: unknown; loc?: unknown };
+    if (typeof msg !== 'string') return undefined;
+    return Array.isArray(loc) ? `${loc.join('.')}: ${msg}` : msg;
+  }
+  return undefined;
+}
+
 export interface PollOptions {
+  jobId: string;
   jobUrl: string;
   intervalMs?: number;
   timeoutMs?: number;
@@ -107,17 +151,40 @@ export async function pollUntilComplete(
   const terminal = (opts.terminalStatuses ?? TERMINAL_STATUSES).map((s) => s.toLowerCase());
   const deadline = Date.now() + timeout;
 
-  while (true) {
-    const body = await scraperApiRequest.call(this, { method: 'GET', url: opts.jobUrl });
-    const status = String((body as { status?: string }).status ?? '').toLowerCase();
-    if (terminal.includes(status)) return body;
-    if (Date.now() > deadline) {
-      throw new NodeApiError(this.getNode(), {
-        message: `Polling timed out after ${timeout}ms (last status: ${status || 'unknown'})`,
-      } as JsonObject);
+  try {
+    while (true) {
+      const body = await scraperApiRequest.call(this, { method: 'GET', url: opts.jobUrl });
+      const status = String((body as { status?: string } | undefined)?.status ?? '').toLowerCase();
+      if (terminal.includes(status)) return body;
+      if (Date.now() > deadline) {
+        throw new NodeOperationError(
+          this.getNode(),
+          `Polling timed out after ${timeout}ms (last status: ${status || 'unknown'})`,
+        );
+      }
+      await sleep(interval);
     }
-    await sleep(interval);
+  } catch (error) {
+    // The job keeps running and is billed: the user needs its id to fetch the result later.
+    throw withJobId(this.getNode(), error, opts.jobId);
   }
+}
+
+/** Prefixes the error with the job id and stores it in `context.job_id`. */
+export function withJobId(
+  node: INode,
+  error: unknown,
+  jobId: string,
+): NodeApiError | NodeOperationError {
+  const wrapped =
+    error instanceof NodeApiError
+      ? error
+      : new NodeOperationError(node, error as Error);
+  if (wrapped.context.job_id === undefined) {
+    wrapped.message = `Job ${jobId}: ${wrapped.message}`;
+    wrapped.context.job_id = jobId;
+  }
+  return wrapped;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

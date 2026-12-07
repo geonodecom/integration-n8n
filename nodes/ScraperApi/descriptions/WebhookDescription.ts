@@ -26,7 +26,13 @@ export const webhookOperations: INodeProperties[] = [
         value: 'listDeliveries',
         action: 'Get many webhook deliveries',
       },
-      { name: 'Rotate Secret', value: 'rotateSecret', action: 'Rotate webhook signing secret' },
+      {
+        name: 'Rotate Secret',
+        value: 'rotateSecret',
+        action: 'Rotate webhook signing secret',
+        description:
+          'Do not use on a webhook created by the Geonode Scraper API Trigger: the trigger keeps the old secret and rejects every later delivery. Deactivate and reactivate the workflow instead.',
+      },
       { name: 'Update', value: 'update', action: 'Update a webhook' },
     ],
     default: 'list',

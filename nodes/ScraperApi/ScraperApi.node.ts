@@ -15,6 +15,7 @@ import {
   pollUntilComplete,
   pruneEmpty,
   scraperApiRequest,
+  withJobId,
 } from './GenericFunctions';
 
 import { extractFields, extractOperations } from './descriptions/ExtractDescription';
@@ -93,17 +94,25 @@ export class ScraperApi implements INodeType {
         returnData.push({ json: response, pairedItem: { item: i } });
       } catch (error) {
         if (this.continueOnFail()) {
+          const httpCode = (error as { httpCode?: string | null }).httpCode;
+          const jobId = (error as { context?: { job_id?: string } }).context?.job_id;
           returnData.push({
-            json: { error: (error as Error).message },
+            json: {
+              error: (error as Error).message,
+              ...(httpCode ? { httpCode } : {}),
+              ...(jobId ? { job_id: jobId } : {}),
+            },
             pairedItem: { item: i },
           });
           continue;
         }
-        // Both constructors return an error of their own class unchanged.
-        if (error instanceof NodeApiError) {
-          throw new NodeApiError(this.getNode(), error as unknown as JsonObject);
-        }
-        throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+        const wrapped =
+          error instanceof NodeApiError
+            ? new NodeApiError(this.getNode(), error as unknown as JsonObject)
+            : new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+        // Both constructors return an error of their own class unchanged, without the item index.
+        wrapped.context.itemIndex = i;
+        throw wrapped;
       }
     }
 
@@ -118,15 +127,49 @@ interface PollDefaults {
   timeoutMs: number;
 }
 
+function jobIdFrom(this: IExecuteFunctions, response: JsonObject): string {
+  const jobId = (response as { job_id?: string }).job_id;
+  if (!jobId) {
+    throw new NodeOperationError(this.getNode(), 'The API accepted the job but returned no job_id to poll');
+  }
+  return jobId;
+}
+
 async function pollIfRequested(
   this: IExecuteFunctions,
   i: number,
+  jobId: string,
   jobUrl: string,
   defaults: PollDefaults,
 ): Promise<JsonObject> {
   const intervalMs = this.getNodeParameter('pollIntervalMs', i, defaults.intervalMs) as number;
   const timeoutMs = this.getNodeParameter('pollTimeoutMs', i, defaults.timeoutMs) as number;
-  return pollUntilComplete.call(this, { jobUrl, intervalMs, timeoutMs });
+  return pollUntilComplete.call(this, { jobId, jobUrl, intervalMs, timeoutMs });
+}
+
+const BATCH_PAGE_SIZE = 50; // the API's maximum
+
+/** Reads every result page of a finished batch; the status call returns one page only. */
+async function allBatchResults(
+  this: IExecuteFunctions,
+  jobId: string,
+  firstPage: JsonObject,
+): Promise<JsonObject> {
+  const results = [...((firstPage.results as JsonObject[] | undefined) ?? [])];
+  const total = Number(firstPage.total_urls ?? 0);
+  try {
+    for (let page = 2; (page - 1) * BATCH_PAGE_SIZE < total; page++) {
+      const next = await scraperApiRequest.call(this, {
+        method: 'GET',
+        url: `/v1/batch/${encodeURIComponent(jobId)}`,
+        qs: { page, page_size: BATCH_PAGE_SIZE },
+      });
+      results.push(...((next.results as JsonObject[] | undefined) ?? []));
+    }
+  } catch (error) {
+    throw withJobId(this.getNode(), error, jobId);
+  }
+  return { ...firstPage, results };
 }
 
 // ---------- handlers ----------
@@ -156,14 +199,23 @@ const extractOps: Record<string, Handler> = {
     const waitForCompletion = isAsync && (this.getNodeParameter('waitForCompletion', i, true) as boolean);
     if (!waitForCompletion) return response;
 
-    const statusUrl =
-      (response as { status_url?: string }).status_url ??
-      `/v1/extract/${(response as { job_id?: string }).job_id}`;
-    return pollIfRequested.call(this, i, statusUrl, { intervalMs: 2000, timeoutMs: 300000 });
+    // Built from job_id, not the returned status_url, so the API key only goes to the API host.
+    const jobId = jobIdFrom.call(this, response);
+    const job = await pollIfRequested.call(this, i, jobId, `/v1/extract/${encodeURIComponent(jobId)}`, {
+      intervalMs: 2000,
+      timeoutMs: 300000,
+    });
+    if (String(job.status).toLowerCase() === 'failed') {
+      // An extract job has one result, so `failed` means nothing to return; the user sees why.
+      const reason = (job as { error?: unknown; message?: unknown }).error ?? job.message;
+      const text = typeof reason === 'string' ? reason : reason ? JSON.stringify(reason) : 'no reason given';
+      throw withJobId(this.getNode(), new Error(`The job failed: ${text}`), jobId);
+    }
+    return job;
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/extract/${jobId}` });
   },
 
@@ -194,7 +246,7 @@ const searchOps: Record<string, Handler> = {
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/search/${jobId}` });
   },
 
@@ -234,14 +286,21 @@ const batchOps: Record<string, Handler> = {
     const waitForCompletion = this.getNodeParameter('waitForCompletion', i, false) as boolean;
     if (!waitForCompletion) return response;
 
-    const statusUrl =
-      (response as { status_url?: string }).status_url ??
-      `/v1/batch/${(response as { job_id?: string }).job_id}`;
-    return pollIfRequested.call(this, i, statusUrl, { intervalMs: 5000, timeoutMs: 900000 });
+    // Built from job_id, not the returned status_url, so the API key only goes to the API host.
+    // A failed batch is returned as is: URLs that completed before the failure are billed and kept.
+    const jobId = jobIdFrom.call(this, response);
+    const firstPage = await pollIfRequested.call(
+      this,
+      i,
+      jobId,
+      `/v1/batch/${encodeURIComponent(jobId)}?page=1&page_size=${BATCH_PAGE_SIZE}`,
+      { intervalMs: 5000, timeoutMs: 900000 },
+    );
+    return allBatchResults.call(this, jobId, firstPage);
   },
 
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     const page = this.getNodeParameter('page', i, 1) as number;
     const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
@@ -251,6 +310,7 @@ const batchOps: Record<string, Handler> = {
       return pollIfRequested.call(
         this,
         i,
+        decodeURIComponent(jobId),
         `${jobUrl}?page=${page}&page_size=${pageSize}`,
         { intervalMs: 5000, timeoutMs: 900000 },
       );
@@ -274,7 +334,7 @@ const batchOps: Record<string, Handler> = {
   },
 
   async cancel(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/batch/${jobId}` });
   },
 };
@@ -295,7 +355,7 @@ const crawlOps: Record<string, Handler> = {
   },
 
   async getStatus(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     const page = this.getNodeParameter('page', i, 1) as number;
     const pageSize = this.getNodeParameter('page_size', i, 50) as number;
     const wait = this.getNodeParameter('waitForCompletion', i, false) as boolean;
@@ -305,6 +365,7 @@ const crawlOps: Record<string, Handler> = {
       return pollIfRequested.call(
         this,
         i,
+        decodeURIComponent(jobId),
         `${jobUrl}?page=${page}&page_size=${pageSize}`,
         { intervalMs: 5000, timeoutMs: 600000 },
       );
@@ -328,7 +389,7 @@ const crawlOps: Record<string, Handler> = {
   },
 
   async cancel(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/crawl/${jobId}` });
   },
 };
@@ -345,7 +406,7 @@ const mapOps: Record<string, Handler> = {
   },
 
   async getJob(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const jobId = this.getNodeParameter('jobId', i) as string;
+    const jobId = encodeURIComponent(this.getNodeParameter('jobId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/map/${jobId}` });
   },
 
@@ -382,24 +443,24 @@ const webhookOps: Record<string, Handler> = {
   },
 
   async get(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     return scraperApiRequest.call(this, { method: 'GET', url: `/v1/webhooks/${id}` });
   },
 
   async update(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     const body = pruneEmpty(this.getNodeParameter('updateFields', i, {}) as IDataObject);
     return scraperApiRequest.call(this, { method: 'PATCH', url: `/v1/webhooks/${id}`, body });
   },
 
   async delete(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     await scraperApiRequest.call(this, { method: 'DELETE', url: `/v1/webhooks/${id}` });
     return { deleted: true };
   },
 
   async rotateSecret(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     return scraperApiRequest.call(this, {
       method: 'POST',
       url: `/v1/webhooks/${id}/rotate-secret`,
@@ -407,7 +468,7 @@ const webhookOps: Record<string, Handler> = {
   },
 
   async listDeliveries(this: IExecuteFunctions, i: number): Promise<JsonObject> {
-    const id = this.getNodeParameter('webhookId', i) as string;
+    const id = encodeURIComponent(this.getNodeParameter('webhookId', i) as string);
     const page = this.getNodeParameter('page', i, 1) as number;
     const pageSize = this.getNodeParameter('page_size', i, 100) as number;
     const status = this.getNodeParameter('deliveryStatus', i, '') as string;

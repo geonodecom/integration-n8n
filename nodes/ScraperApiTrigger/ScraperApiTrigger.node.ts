@@ -6,7 +6,9 @@ import {
   IWebhookFunctions,
   IWebhookResponseData,
   JsonObject,
+  NodeApiError,
   NodeConnectionTypes,
+  NodeOperationError,
 } from 'n8n-workflow';
 
 import { scraperApiRequest } from '../ScraperApi/GenericFunctions';
@@ -25,6 +27,8 @@ function isValidSignature(secret: string, rawBody: Buffer | string, providedHead
   try {
     return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(provided, 'hex'));
   } catch {
+    // A header with non-hex characters decodes to a shorter buffer and timingSafeEqual throws:
+    // that is a wrong signature, so the request is rejected.
     return false;
   }
 }
@@ -90,7 +94,12 @@ export class ScraperApiTrigger implements INodeType {
             url: `/v1/webhooks/${webhookData.webhookId}`,
           });
           return true;
-        } catch {
+        } catch (error) {
+          // Only a 404 means the webhook is gone. Anything else (bad key, rate limit, outage)
+          // must fail activation: returning false would register a duplicate and lose the secret.
+          if (String((error as { httpCode?: unknown }).httpCode) !== '404') {
+            throw new NodeApiError(this.getNode(), error as JsonObject);
+          }
           delete webhookData.webhookId;
           delete webhookData.secret;
           return false;
@@ -99,7 +108,11 @@ export class ScraperApiTrigger implements INodeType {
 
       async create(this: IHookFunctions): Promise<boolean> {
         const webhookUrl = this.getNodeWebhookUrl('default');
-        if (!webhookUrl) return false;
+        // n8n ignores create()'s return value, so failures must throw or the workflow shows
+        // Active while nothing is registered.
+        if (!webhookUrl) {
+          throw new NodeOperationError(this.getNode(), 'n8n did not provide a webhook URL to register');
+        }
         const eventType = this.getNodeParameter('event_type') as string;
         const description = this.getNodeParameter('description', 'n8n workflow webhook') as string;
 
@@ -113,7 +126,15 @@ export class ScraperApiTrigger implements INodeType {
           },
         })) as { id?: string; secret?: string };
 
-        if (!response.id) return false;
+        if (!response.id) {
+          throw new NodeOperationError(this.getNode(), 'The API registered no webhook id');
+        }
+        if (!response.secret && (this.getNodeParameter('verifySignature', true) as boolean)) {
+          throw new NodeOperationError(
+            this.getNode(),
+            'The API returned no signing secret, so signatures cannot be verified',
+          );
+        }
 
         const webhookData = this.getWorkflowStaticData('node');
         webhookData.webhookId = response.id;
@@ -131,10 +152,14 @@ export class ScraperApiTrigger implements INodeType {
             url: `/v1/webhooks/${webhookData.webhookId}`,
           });
         } catch (error) {
-          // Deactivation still succeeds: the webhook may already be gone or the API unreachable.
-          this.logger.warn(
-            `Could not delete Geonode Scraper API webhook ${String(webhookData.webhookId)}: ${(error as Error).message}`,
-          );
+          // Deactivation still succeeds. Unless the webhook is already gone (404), keep its id:
+          // the next activation's checkExists then reuses it instead of leaking a registration.
+          if (String((error as { httpCode?: unknown }).httpCode) !== '404') {
+            this.logger.warn(
+              `Could not delete Geonode Scraper API webhook ${String(webhookData.webhookId)}: ${(error as Error).message}`,
+            );
+            return true;
+          }
         }
 
         delete webhookData.webhookId;
@@ -179,7 +204,12 @@ export class ScraperApiTrigger implements INodeType {
     }
 
     return {
-      workflowData: [this.helpers.returnJsonArray([{ headers, body }])],
+      // The signature is left out: anyone who can read the execution could replay the delivery.
+      workflowData: [
+        this.helpers.returnJsonArray([
+          { headers: { ...headers, [SIGNATURE_HEADER]: undefined }, body },
+        ]),
+      ],
     };
   }
 }
