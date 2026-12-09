@@ -69,6 +69,9 @@ jobs:
       - name: Run ESLint checks
         run: npm run lint
 
+      - name: Run n8n review scanner lint (latest rules, warnings fail)
+        run: npm run scan
+
       - name: Build package
         run: npm run build
 
@@ -105,3 +108,9 @@ jobs:
 
       - name: Publish to npm
         run: npm publish --provenance --access public
+
+      - name: Run n8n review scanner on the published package
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          for i in $(seq 1 12); do npm view "n8n-nodes-scraperapi@$VERSION" version && break; sleep 10; done
+          npx -y @n8n/scan-community-package@latest "n8n-nodes-scraperapi@$VERSION"
