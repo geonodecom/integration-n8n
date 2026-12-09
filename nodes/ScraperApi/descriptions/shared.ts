@@ -7,6 +7,56 @@ export const eventTypeOptions = [
 
 type Show = NonNullable<INodeProperties['displayOptions']>['show'];
 
+// Node version 1 keeps the original form so saved workflows keep their values; version 2
+// follows n8n's conventions (Return All / Limit, optional fields in collections).
+export const V1: Show = { '@version': [1] };
+export const V2: Show = { '@version': [{ _cnd: { gte: 2 } }] };
+
+/** The same field shown at the top of the form in v1 and inside a collection in v2. */
+export function v1Field(field: INodeProperties, show: Show): INodeProperties {
+  return { ...field, displayOptions: { show: { ...show, ...V1 } } };
+}
+
+/** A v2 collection holding fields that v1 shows at the top of the form. */
+export function v2Collection(
+  name: 'options' | 'filters',
+  show: Show,
+  fields: INodeProperties[],
+): INodeProperties {
+  return {
+    displayName: name === 'options' ? 'Options' : 'Filters',
+    name,
+    type: 'collection',
+    placeholder: name === 'options' ? 'Add Option' : 'Add Filter',
+    default: {},
+    displayOptions: { show: { ...show, ...V2 } },
+    options: [...fields].sort((a, b) => a.displayName.localeCompare(b.displayName)),
+  };
+}
+
+export function returnAllFields(show: Show): INodeProperties[] {
+  const v2Show = { ...show, ...V2 };
+  return [
+    {
+      displayName: 'Return All',
+      name: 'returnAll',
+      type: 'boolean',
+      default: false,
+      description: 'Whether to return all results or only up to a given limit',
+      displayOptions: { show: v2Show },
+    },
+    {
+      displayName: 'Limit',
+      name: 'limit',
+      type: 'number',
+      default: 50,
+      typeOptions: { minValue: 1 },
+      description: 'Max number of results to return',
+      displayOptions: { show: { ...v2Show, returnAll: [false] } },
+    },
+  ];
+}
+
 export function proxyCollection(show: Show): INodeProperties {
   return {
     displayName: 'Proxy',
@@ -39,9 +89,13 @@ export function proxyCollection(show: Show): INodeProperties {
   };
 }
 
-// `pageSize` is both the default and the maximum; the job-detail endpoints accept at most 50.
+// v1: Page and Page Size, where `pageSize` is both the default and the maximum (job results
+// accept at most 50). v2: Return All and Limit; the node pages through the API itself.
 export function paginationFields(show: Show, pageSize = 100): INodeProperties[] {
+  const v2 = returnAllFields(show);
+  show = { ...show, ...V1 };
   return [
+    ...v2,
     {
       displayName: 'Page',
       name: 'page',

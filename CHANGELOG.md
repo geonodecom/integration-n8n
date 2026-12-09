@@ -4,6 +4,15 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.5.0] - 2026-12-09
+
+Changes from n8n's second manual verification review. They ship as node version 2, which new nodes get; nodes already in saved workflows stay on version 1 and run unchanged.
+
+- Get Many (Extract, Batch, Crawl, Map, Search, Webhook) and Webhook → Get Many Deliveries have **Return All** and **Limit** instead of Page and Page Size. The node pages through the API itself and returns one item per job, webhook or delivery.
+- Batch → Get Status and Crawl → Get Status have **Return All** and **Limit** for the job's results instead of Page and Page Size, and return the job with all requested results in one item.
+- Optional fields moved into collections: Output Formats and Render JavaScript (Extract → Run Extraction, Batch → Start, Crawl → Start), Ignore Invalid URLs (Batch → Start), Depth (Crawl → Start) and Description (Webhook → Create) are under **Options**; Delivery Status (Webhook → Get Many Deliveries) is under **Filters**.
+- The example workflow uses node version 2.
+
 ## [0.4.1] - 2026-12-01
 
 - Passes n8n's lint for community nodes (`@n8n/node-cli` ESLint config) with no warnings: the start operations are named "Start" (Batch, Crawl) and "Run" (Search) instead of repeating the resource. Operation values are unchanged, so saved workflows keep working.

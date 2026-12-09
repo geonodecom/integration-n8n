@@ -1,6 +1,6 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { paginationFields, pollingFields, proxyCollection } from './shared';
+import { paginationFields, pollingFields, proxyCollection, v1Field, v2Collection } from './shared';
 
 const runShow = { resource: ['extract'], operation: ['run'] };
 const listShow = { resource: ['extract'], operation: ['listJobs'] };
@@ -36,6 +36,28 @@ export const extractOperations: INodeProperties[] = [
   },
 ];
 
+// Optional run fields: top of the form in node version 1, inside Options in version 2.
+const runOptions: INodeProperties[] = [
+  {
+    displayName: 'Output Formats',
+    name: 'formats',
+    type: 'multiOptions',
+    options: [
+      { name: 'HTML', value: 'html' },
+      { name: 'Markdown', value: 'markdown' },
+    ],
+    default: ['html'],
+    description: 'Output formats to return',
+  },
+  {
+    displayName: 'Render JavaScript',
+    name: 'render_js',
+    type: 'boolean',
+    default: false,
+    description: 'Whether to use a headless browser to render the page (slower, more expensive)',
+  },
+];
+
 export const extractFields: INodeProperties[] = [
   // ----- run -----
   {
@@ -48,26 +70,7 @@ export const extractFields: INodeProperties[] = [
     description: 'The URL to extract content from',
     displayOptions: { show: runShow },
   },
-  {
-    displayName: 'Output Formats',
-    name: 'formats',
-    type: 'multiOptions',
-    options: [
-      { name: 'HTML', value: 'html' },
-      { name: 'Markdown', value: 'markdown' },
-    ],
-    default: ['html'],
-    description: 'Output formats to return',
-    displayOptions: { show: runShow },
-  },
-  {
-    displayName: 'Render JavaScript',
-    name: 'render_js',
-    type: 'boolean',
-    default: false,
-    description: 'Whether to use a headless browser to render the page (slower, more expensive)',
-    displayOptions: { show: runShow },
-  },
+  ...runOptions.map((field) => v1Field(field, runShow)),
   {
     displayName: 'Processing Mode',
     name: 'processing_mode',
@@ -104,6 +107,8 @@ export const extractFields: INodeProperties[] = [
       },
     ],
   },
+
+  v2Collection('options', runShow, runOptions),
 
   // ----- getJob -----
   {

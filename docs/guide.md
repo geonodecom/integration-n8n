@@ -28,7 +28,7 @@ The **Geonode Scraper API** and **Geonode Scraper API Trigger** nodes now appear
 
 1. Add a **Geonode Scraper API** node.
 2. Set **Resource** to **Extract** and **Operation** to **Run Extraction**.
-3. Enter `https://example.com` as the URL, choose **Markdown** in **Output Formats** and keep **Processing Mode** on **Sync (Block Until Done)**.
+3. Enter `https://example.com` as the URL and keep **Processing Mode** on **Sync (Block Until Done)**. Under **Options**, add **Output Formats** and choose **Markdown**.
 4. Select **Execute step**. The output has the page in `data.markdown` and the cost in `tokens_charged`.
 
 ## What the node can do
@@ -36,16 +36,22 @@ The **Geonode Scraper API** and **Geonode Scraper API Trigger** nodes now appear
 | Resource | Operations | What it does |
 |---|---|---|
 | Extract | Run Extraction, Get Job, Get Many | Extract one URL as Markdown or HTML, with JavaScript rendering, a proxy country and request headers if you need them. |
-| Batch | Start Batch, Get Status, Get Many, Cancel | One job for many URLs. |
-| Crawl | Start Crawl, Get Status, Get Many, Cancel | Follow links from one URL up to a depth and a page limit. |
+| Batch | Start, Get Status, Get Many, Cancel | One job for many URLs. |
+| Crawl | Start, Get Status, Get Many, Cancel | Follow links from one URL up to a depth and a page limit. |
 | Map | Discover URLs, Get Job, Get Many | Find the URLs under a site from its sitemap and links, optionally only those containing a word. |
-| Search | Run Search, Get Job, Get Many | Search the web, with a choice of engine, locale, page, safe search and time range. |
+| Search | Run, Get Job, Get Many | Search the web, with a choice of engine, locale, page, safe search and time range. |
 | Statistic | Get | Usage statistics for a period. |
 | Webhook | Create, Get, Get Many, Update, Delete, Rotate Secret, Get Many Deliveries | Manage webhook subscriptions and see their deliveries. |
 
 ### Long jobs
 
-Background extractions, batches and crawls return a job ID straight away. **Wait for Completion** makes the node check the job until it is completed, failed or cancelled, and return the final result. It is on **Run Extraction** (in async mode), **Start Batch**, and the **Get Status** operations of Batch and Crawl. For a crawl, start it, then add a **Get Status** step with **Wait for Completion** on.
+Background extractions, batches and crawls return a job ID straight away. **Wait for Completion** makes the node check the job until it is completed, failed or cancelled, and return the final result. It is on **Run Extraction** (in async mode), Batch **Start**, and the **Get Status** operations of Batch and Crawl. For a crawl, start it, then add a **Get Status** step with **Wait for Completion** on.
+
+### Lists and job results
+
+**Get Many**, **Get Many Deliveries** and the **Get Status** operations of Batch and Crawl page through the API for you. Turn on **Return All** for every row, or set **Limit**. Get Many returns one item per job, webhook or delivery; Get Status returns one item with the job and its `results`.
+
+Optional settings such as **Output Formats**, **Render JavaScript** and **Depth** are under **Options**, and the delivery status filter under **Filters**. Nodes added before version 0.5.0 keep their old form, with these fields at the top and **Page** and **Page Size** on lists, so saved workflows run unchanged.
 
 ## Start a workflow when a job finishes
 
