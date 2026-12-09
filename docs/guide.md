@@ -57,7 +57,7 @@ Optional settings such as **Output Formats**, **Render JavaScript** and **Depth*
 
 1. Add a **Geonode Scraper API Trigger** node to a new workflow.
 2. Choose the **Event Type**: **Extract Completed** or **Crawl Completed**.
-3. Keep **Verify Signature** on. Then the node rejects deliveries whose `X-Webhook-Signature` doesn't match the secret it got when it registered.
+3. Keep **Verify Signature** on (under **Options**; it is on by default). Then the node rejects deliveries whose `X-Webhook-Signature` doesn't match the secret it got when it registered.
 4. Save and activate the workflow.
 
 On activation, the node registers n8n's webhook URL with the Scraper API. On deactivation, it deletes that registration. Each delivery reaches the workflow as `{headers, body}`, where `body` holds `event`, `webhook_id`, `delivery_id`, `timestamp` and `data`.

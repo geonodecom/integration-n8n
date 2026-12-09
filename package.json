@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-scraperapi",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Bring web data into self-hosted n8n agents and workflows with Geonode’s community node. Extract pages, crawl sites, discover URLs, search the web and run batches. Use extraction and crawl completion triggers to continue your own AI processing, research or record-update steps.",
   "keywords": [
     "n8n-community-node-package",

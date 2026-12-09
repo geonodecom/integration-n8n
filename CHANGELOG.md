@@ -4,6 +4,10 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.5.1] - 2026-12-09
+
+- Trigger: Description and Verify Signature moved into **Options** (node version 2), as n8n's community package scanner asks for optional fields. Trigger nodes already in saved workflows stay on version 1 and keep their settings.
+
 ## [0.5.0] - 2026-12-09
 
 Changes from n8n's second manual verification review. They ship as node version 2, which new nodes get; nodes already in saved workflows stay on version 1 and run unchanged.
