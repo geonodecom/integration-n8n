@@ -1,6 +1,13 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { jobFilters, paginationFields, pollingFields, proxyCollection } from './shared';
+import {
+  jobFilters,
+  paginationFields,
+  pollingFields,
+  proxyCollection,
+  v1Field,
+  v2Collection,
+} from './shared';
 
 const startShow = { resource: ['batch'], operation: ['start'] };
 const statusShow = { resource: ['batch'], operation: ['getStatus'] };
@@ -43,6 +50,36 @@ export const batchOperations: INodeProperties[] = [
   },
 ];
 
+// Optional start fields: top of the form in node version 1, inside Options in version 2.
+const startOptions: INodeProperties[] = [
+  {
+    displayName: 'Output Formats',
+    name: 'formats',
+    type: 'multiOptions',
+    options: [
+      { name: 'HTML', value: 'html' },
+      { name: 'Markdown', value: 'markdown' },
+    ],
+    default: ['markdown'],
+    description: 'Output formats to return for every URL',
+  },
+  {
+    displayName: 'Render JavaScript',
+    name: 'render_js',
+    type: 'boolean',
+    default: false,
+    description: 'Whether to use a headless browser to render each page (slower, more expensive)',
+  },
+  {
+    displayName: 'Ignore Invalid URLs',
+    name: 'ignore_invalid_urls',
+    type: 'boolean',
+    default: true,
+    description:
+      'Whether to skip URLs that fail validation instead of rejecting the whole batch. Skipped URLs are returned in invalid_urls.',
+  },
+];
+
 export const batchFields: INodeProperties[] = [
   // ----- start -----
   {
@@ -56,35 +93,7 @@ export const batchFields: INodeProperties[] = [
     description: 'The URLs to extract content from',
     displayOptions: { show: startShow },
   },
-  {
-    displayName: 'Output Formats',
-    name: 'formats',
-    type: 'multiOptions',
-    options: [
-      { name: 'HTML', value: 'html' },
-      { name: 'Markdown', value: 'markdown' },
-    ],
-    default: ['markdown'],
-    description: 'Output formats to return for every URL',
-    displayOptions: { show: startShow },
-  },
-  {
-    displayName: 'Render JavaScript',
-    name: 'render_js',
-    type: 'boolean',
-    default: false,
-    description: 'Whether to use a headless browser to render each page (slower, more expensive)',
-    displayOptions: { show: startShow },
-  },
-  {
-    displayName: 'Ignore Invalid URLs',
-    name: 'ignore_invalid_urls',
-    type: 'boolean',
-    default: true,
-    description:
-      'Whether to skip URLs that fail validation instead of rejecting the whole batch. Skipped URLs are returned in invalid_urls.',
-    displayOptions: { show: startShow },
-  },
+  ...startOptions.map((field) => v1Field(field, startShow)),
   ...pollingFields(startShow, { waitDefault: false, intervalMs: 5000, timeoutMs: 900000 }),
   proxyCollection(startShow),
   {
@@ -106,6 +115,8 @@ export const batchFields: INodeProperties[] = [
       },
     ],
   },
+
+  v2Collection('options', startShow, startOptions),
 
   // ----- getStatus and cancel -----
   {

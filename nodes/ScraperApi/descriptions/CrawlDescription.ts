@@ -1,6 +1,13 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { jobFilters, paginationFields, pollingFields, proxyCollection } from './shared';
+import {
+  jobFilters,
+  paginationFields,
+  pollingFields,
+  proxyCollection,
+  v1Field,
+  v2Collection,
+} from './shared';
 
 const startShow = { resource: ['crawl'], operation: ['start'] };
 const statusShow = { resource: ['crawl'], operation: ['getStatus'] };
@@ -43,6 +50,35 @@ export const crawlOperations: INodeProperties[] = [
   },
 ];
 
+// Optional start fields: top of the form in node version 1, inside Options in version 2.
+const startOptions: INodeProperties[] = [
+  {
+    displayName: 'Depth',
+    name: 'depth',
+    type: 'number',
+    default: 2,
+    typeOptions: { minValue: 1, maxValue: 10 },
+    description: 'Maximum BFS depth from the seed URL (1 = seed only)',
+  },
+  {
+    displayName: 'Output Formats',
+    name: 'formats',
+    type: 'multiOptions',
+    options: [
+      { name: 'Markdown', value: 'markdown' },
+      { name: 'HTML', value: 'html' },
+    ],
+    default: ['markdown'],
+  },
+  {
+    displayName: 'Render JavaScript',
+    name: 'render_js',
+    type: 'boolean',
+    default: false,
+    description: 'Whether to use a headless browser to render each page (slower, more expensive)',
+  },
+];
+
 export const crawlFields: INodeProperties[] = [
   // ----- start -----
   {
@@ -54,15 +90,7 @@ export const crawlFields: INodeProperties[] = [
     description: 'Seed URL to start crawling from',
     displayOptions: { show: startShow },
   },
-  {
-    displayName: 'Depth',
-    name: 'depth',
-    type: 'number',
-    default: 2,
-    typeOptions: { minValue: 1, maxValue: 10 },
-    description: 'Maximum BFS depth from the seed URL (1 = seed only)',
-    displayOptions: { show: startShow },
-  },
+  ...startOptions.map((field) => v1Field(field, startShow)),
   {
     displayName: 'Limit',
     name: 'limit',
@@ -70,25 +98,6 @@ export const crawlFields: INodeProperties[] = [
     default: 50,
     typeOptions: { minValue: 1 },
     description: 'Max number of results to return',
-    displayOptions: { show: startShow },
-  },
-  {
-    displayName: 'Output Formats',
-    name: 'formats',
-    type: 'multiOptions',
-    options: [
-      { name: 'Markdown', value: 'markdown' },
-      { name: 'HTML', value: 'html' },
-    ],
-    default: ['markdown'],
-    displayOptions: { show: startShow },
-  },
-  {
-    displayName: 'Render JavaScript',
-    name: 'render_js',
-    type: 'boolean',
-    default: false,
-    description: 'Whether to use a headless browser to render each page (slower, more expensive)',
     displayOptions: { show: startShow },
   },
   {
@@ -108,6 +117,8 @@ export const crawlFields: INodeProperties[] = [
     displayOptions: { show: { ...startShow, same_domain_only: [true] } },
   },
   proxyCollection(startShow),
+
+  v2Collection('options', startShow, startOptions),
 
   // ----- getStatus -----
   {

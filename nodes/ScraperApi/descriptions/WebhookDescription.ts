@@ -1,6 +1,6 @@
 import { INodeProperties } from 'n8n-workflow';
 
-import { eventTypeOptions, paginationFields } from './shared';
+import { eventTypeOptions, paginationFields, v1Field, v2Collection } from './shared';
 
 const createShow = { resource: ['webhook'], operation: ['create'] };
 const idShow = {
@@ -8,6 +8,22 @@ const idShow = {
   operation: ['get', 'update', 'delete', 'rotateSecret', 'listDeliveries'],
 };
 const listShow = { resource: ['webhook'], operation: ['list', 'listDeliveries'] };
+const deliveriesShow = { resource: ['webhook'], operation: ['listDeliveries'] };
+
+// Optional fields: top of the form in node version 1, inside a collection in version 2.
+const descriptionField: INodeProperties = {
+  displayName: 'Description',
+  name: 'description',
+  type: 'string',
+  default: '',
+};
+const deliveryStatusField: INodeProperties = {
+  displayName: 'Delivery Status',
+  name: 'deliveryStatus',
+  type: 'string',
+  default: '',
+  description: 'Only deliveries with this status (e.g. delivered, failed)',
+};
 
 export const webhookOperations: INodeProperties[] = [
   {
@@ -58,13 +74,8 @@ export const webhookFields: INodeProperties[] = [
     default: 'extract_completed',
     displayOptions: { show: createShow },
   },
-  {
-    displayName: 'Description',
-    name: 'description',
-    type: 'string',
-    default: '',
-    displayOptions: { show: createShow },
-  },
+  v1Field(descriptionField, createShow),
+  v2Collection('options', createShow, [descriptionField]),
 
   // get/update/delete/rotate/listDeliveries — webhook id
   {
@@ -108,12 +119,6 @@ export const webhookFields: INodeProperties[] = [
   ...paginationFields(listShow),
 
   // listDeliveries — filter
-  {
-    displayName: 'Delivery Status',
-    name: 'deliveryStatus',
-    type: 'string',
-    default: '',
-    description: 'Optional status filter for deliveries (e.g. delivered, failed)',
-    displayOptions: { show: { resource: ['webhook'], operation: ['listDeliveries'] } },
-  },
+  v1Field(deliveryStatusField, deliveriesShow),
+  v2Collection('filters', deliveriesShow, [deliveryStatusField]),
 ];
