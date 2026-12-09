@@ -263,3 +263,48 @@ test('v1 reads optional fields from the top of the form and returns one page as 
   const deliveries = await run(1, 'webhook', 'listDeliveries', { webhookId: 'w', deliveryStatus: 'failed' });
   assert.deepStrictEqual(deliveries.calls[0].qs, { page: 1, page_size: 100, status: 'failed' });
 });
+
+// ----- trigger -----
+
+const { ScraperApiTrigger } = require('../dist/nodes/ScraperApiTrigger/ScraperApiTrigger.node');
+const trigger = new ScraperApiTrigger();
+
+test('trigger: Description and Verify Signature top-level in v1, in Options in v2', () => {
+  const d = trigger.description;
+  assert.deepStrictEqual(d.version, [1, 2]);
+  assert.strictEqual(d.defaultVersion, 2);
+  const show = (typeVersion) =>
+    Object.keys(
+      NodeHelpers.getNodeParameters(d.properties, {}, true, false, { name: 't', type: 'x', typeVersion, parameters: {} }, d),
+    );
+  assert.deepStrictEqual(show(1).sort(), ['description', 'event_type', 'verifySignature']);
+  assert.deepStrictEqual(show(2).sort(), ['event_type', 'options']);
+});
+
+function hookCtx(typeVersion, params, calls) {
+  return {
+    getNode: () => ({ name: 'T', type: 'x', typeVersion }),
+    getNodeParameter: (name, fallback) => (name in params ? params[name] : fallback),
+    getNodeWebhookUrl: () => 'https://n8n.example.com/webhook/x',
+    getWorkflowStaticData: () => ({}),
+    getCredentials: async () => ({ baseUrl: 'https://api.example.com', apiKey: 'k' }),
+    helpers: {
+      httpRequestWithAuthentication: async (_t, options) => {
+        calls.push(options);
+        return { body: { id: 'w1' } };
+      },
+    },
+  };
+}
+
+test('trigger create reads Options in v2 and the top-level fields in v1', async () => {
+  const create = trigger.webhookMethods.default.create;
+  const v2 = [];
+  await create.call(hookCtx(2, { event_type: 'crawl_completed', options: { description: 'd2', verifySignature: false } }, v2));
+  assert.strictEqual(v2[0].body.description, 'd2');
+  const v1 = [];
+  await create.call(hookCtx(1, { event_type: 'crawl_completed', description: 'd1', verifySignature: false }, v1));
+  assert.strictEqual(v1[0].body.description, 'd1');
+  // Verify Signature defaults to on: no secret from the API fails activation in both versions.
+  await assert.rejects(create.call(hookCtx(2, { event_type: 'crawl_completed' }, [])), /no signing secret/);
+});

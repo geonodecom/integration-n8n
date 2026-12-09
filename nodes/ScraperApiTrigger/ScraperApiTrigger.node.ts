@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import {
+  IDataObject,
   IHookFunctions,
+  INodeProperties,
   INodeType,
   INodeTypeDescription,
   IWebhookFunctions,
@@ -12,9 +14,35 @@ import {
 } from 'n8n-workflow';
 
 import { scraperApiRequest } from '../ScraperApi/GenericFunctions';
-import { eventTypeOptions } from '../ScraperApi/descriptions/shared';
+import { eventTypeOptions, v1Field, v2Collection } from '../ScraperApi/descriptions/shared';
 
 const SIGNATURE_HEADER = 'x-webhook-signature';
+
+// Optional fields: top of the form in node version 1, inside Options in version 2.
+const triggerOptions: INodeProperties[] = [
+  {
+    displayName: 'Description',
+    name: 'description',
+    type: 'string',
+    default: 'n8n workflow webhook',
+    description: 'Free-form description stored on the webhook record',
+  },
+  {
+    displayName: 'Verify Signature',
+    name: 'verifySignature',
+    type: 'boolean',
+    default: true,
+    description:
+      'Whether to verify the X-Webhook-Signature header against the secret returned at registration; rejects mismatched payloads',
+  },
+];
+
+/** An optional field: top of the form in version 1, inside Options in version 2. */
+function opt<T>(ctx: IHookFunctions | IWebhookFunctions, name: string, fallback: T): T {
+  if (ctx.getNode().typeVersion < 2) return ctx.getNodeParameter(name, fallback) as T;
+  const options = ctx.getNodeParameter('options', {}) as IDataObject;
+  return (options[name] as T | undefined) ?? fallback;
+}
 
 function isValidSignature(secret: string, rawBody: Buffer | string, providedHeader: string): boolean {
   const provided = providedHeader.replace(/^sha256=/i, '').trim().toLowerCase();
@@ -39,7 +67,8 @@ export class ScraperApiTrigger implements INodeType {
     name: 'scraperApiTrigger',
     icon: { light: 'file:scraper-geonode.svg', dark: 'file:scraper-geonode.svg' },
     group: ['trigger'],
-    version: 1,
+    version: [1, 2],
+    defaultVersion: 2,
     subtitle: '={{$parameter["event_type"]}}',
     description: 'Starts the workflow when the Geonode Scraper API delivers a webhook event',
     defaults: { name: 'Geonode Scraper API Trigger' },
@@ -64,21 +93,8 @@ export class ScraperApiTrigger implements INodeType {
         required: true,
         description: 'Which Scraper API event should trigger this workflow',
       },
-      {
-        displayName: 'Description',
-        name: 'description',
-        type: 'string',
-        default: 'n8n workflow webhook',
-        description: 'Free-form description stored on the webhook record',
-      },
-      {
-        displayName: 'Verify Signature',
-        name: 'verifySignature',
-        type: 'boolean',
-        default: true,
-        description:
-          'Whether to verify the X-Webhook-Signature header against the secret returned at registration; rejects mismatched payloads',
-      },
+      ...triggerOptions.map((field) => v1Field(field, {})),
+      v2Collection('options', {}, triggerOptions),
     ],
   };
 
@@ -114,7 +130,7 @@ export class ScraperApiTrigger implements INodeType {
           throw new NodeOperationError(this.getNode(), 'n8n did not provide a webhook URL to register');
         }
         const eventType = this.getNodeParameter('event_type') as string;
-        const description = this.getNodeParameter('description', 'n8n workflow webhook') as string;
+        const description = opt(this, 'description', 'n8n workflow webhook');
 
         const response = (await scraperApiRequest.call(this, {
           method: 'POST',
@@ -129,7 +145,7 @@ export class ScraperApiTrigger implements INodeType {
         if (!response.id) {
           throw new NodeOperationError(this.getNode(), 'The API registered no webhook id');
         }
-        if (!response.secret && (this.getNodeParameter('verifySignature', true) as boolean)) {
+        if (!response.secret && opt(this, 'verifySignature', true)) {
           throw new NodeOperationError(
             this.getNode(),
             'The API returned no signing secret, so signatures cannot be verified',
@@ -174,7 +190,7 @@ export class ScraperApiTrigger implements INodeType {
     const body = (req.body ?? {}) as JsonObject;
     const headers = (req.headers ?? {}) as Record<string, string | string[] | undefined>;
 
-    const verify = this.getNodeParameter('verifySignature', true) as boolean;
+    const verify = opt(this, 'verifySignature', true);
     if (verify) {
       const staticData = this.getWorkflowStaticData('node');
       const secret = staticData.secret as string | undefined;

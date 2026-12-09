@@ -223,6 +223,7 @@ test('without Continue On Fail the API error names the failing item', async () =
 
 function hookCtx(secret, headers, rawBody, verify = true) {
   return {
+    getNode: () => ({ name: 'Trigger', type: 't', typeVersion: 1 }),
     getRequestObject: () => ({ body: JSON.parse(rawBody), headers, rawBody: Buffer.from(rawBody) }),
     getNodeParameter: () => verify,
     getWorkflowStaticData: () => (secret ? { secret } : {}),
