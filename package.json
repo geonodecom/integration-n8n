@@ -37,7 +37,8 @@
     "lint": "eslint . --max-warnings 0",
     "lintfix": "eslint . --fix",
     "pretest": "npm run build",
-    "test": "node --test"
+    "test": "node --test",
+    "scan": "npm install --no-save @n8n/scan-community-package@latest && node scripts/scan-lint.mjs"
   },
   "n8n": {
     "n8nNodesApiVersion": 1,
