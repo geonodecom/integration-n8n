@@ -70,9 +70,7 @@ jobs:
         run: npm run lint
 
       - name: Run n8n review scanner lint (latest rules, warnings fail)
-        run: |
-          npm install --no-save @n8n/scan-community-package@latest
-          node scripts/scan-lint.mjs
+        run: npm run scan
 
       - name: Build package
         run: npm run build
