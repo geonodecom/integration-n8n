@@ -8,10 +8,12 @@ An n8n community node for the [Geonode Scraper API](https://geonode.com/products
 
 ## Before you start
 
-- A self-hosted n8n. Community nodes install on self-hosted n8n; n8n Cloud offers only nodes that n8n has verified, and this one is not verified yet.
+- An n8n instance: n8n Cloud, or self-hosted n8n version 1.85 or newer. This node is verified by n8n, so you can install it from the nodes panel.
 - A Geonode API key. Sign in to the [Geonode dashboard](https://app.geonode.com/), open **API Keys**, and create a key or copy an existing one.
 
 ## Install
+
+On n8n Cloud, open the nodes panel, search for `Geonode Scraper API` and select **Install**. On self-hosted n8n you can also install the package by name:
 
 1. In n8n, open **Settings → Community Nodes** and select **Install**.
 2. Enter `n8n-nodes-scraperapi`, confirm that you understand the risks of community nodes, and select **Install**.
