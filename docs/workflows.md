@@ -22,7 +22,7 @@ If Continue On Fail is enabled, a failed item can contain an error string. Route
 
 ## Setup questions
 
-Can't install on n8n Cloud? This is a self-hosted community node and has not been verified for n8n Cloud. The package name is n8n-nodes-scraperapi.
+Can I use it on n8n Cloud? Yes. This node is verified by n8n, so you can find Geonode Scraper API in the nodes panel. The package name is n8n-nodes-scraperapi.
 
 No trigger events? Check workflow activation, the reachable webhook URL and signature verification. A successful credential test alone does not prove that callbacks arrive.
 
