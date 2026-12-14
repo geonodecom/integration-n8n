@@ -4,6 +4,10 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.5.2] - 2026-12-14
+
+- The node, trigger and credential icon is now the Geonode logo (white G on a dark square) instead of the Scraper API mark, so n8n shows the same logo as our other listings.
+
 ## [0.5.1] - 2026-12-09
 
 - Trigger: Description and Verify Signature moved into **Options** (node version 2), as n8n's community package scanner asks for optional fields. Trigger nodes already in saved workflows stay on version 1 and keep their settings.
