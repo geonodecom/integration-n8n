@@ -4,6 +4,10 @@ All notable changes to the n8n community node will be documented in this file.
 
 The format is inspired by Keep a Changelog.
 
+## [0.5.3] - 2026-12-15
+
+- Node metadata (codex) files now give node version 2.0, matching the nodes' current version, as n8n's review asks.
+
 ## [0.5.2] - 2026-12-14
 
 - The node, trigger and credential icon is now the Geonode logo (white G on a dark square) instead of the Scraper API mark, so n8n shows the same logo as our other listings.
