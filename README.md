@@ -6,13 +6,35 @@ Geonode node for n8n. Extract pages as Markdown or HTML, crawl sites, discover U
 
 **[Try Geonode for free](https://app.geonode.com/sign-up)**
 
-## Install and use
+## Installation
 
-Installation, credentials, your first workflow and every operation: **[n8n guide on docs.geonode.com](https://docs.geonode.com/docs/scraper-api/guides/sdks/n8n)**.
+Follow n8n's [community node installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) and search for **Geonode Scraper API**, or install the package `n8n-nodes-scraperapi`. Step-by-step setup: [n8n guide on docs.geonode.com](https://docs.geonode.com/docs/scraper-api/guides/sdks/n8n).
 
-To try it quickly, import [examples/extract-page-to-markdown.json](examples/extract-page-to-markdown.json) with **Workflows → Import from File** and select your Geonode credential.
+## Credentials
 
-[Integrations page](https://geonode.com/integrations/integration-n8n) · [Geonode API docs](https://docs.geonode.com/docs/scraper-api) · [npm package](https://www.npmjs.com/package/n8n-nodes-scraperapi)
+Create an API key under **API Keys** in the [Geonode dashboard](https://app.geonode.com/). In n8n, add a **Geonode Scraper API** credential, paste the key and keep the base URL `https://scraper.geonode.io`.
+
+## Operations
+
+| Resource | What it does |
+| --- | --- |
+| Extract | Turn a page into Markdown or HTML, with optional JavaScript rendering |
+| Batch | Extract many URLs in one background job |
+| Crawl | Collect pages from a seed URL with depth and page limits |
+| Map | Discover a site's URLs before choosing pages |
+| Search | Run web searches with engine and locale controls |
+| Statistic | Read your account's API usage |
+| Webhook | Manage webhook subscriptions |
+
+**Geonode Scraper API Trigger** starts a workflow when an extraction or crawl finishes.
+
+## Usage
+
+Import [examples/extract-page-to-markdown.json](examples/extract-page-to-markdown.json) with **Workflows → Import from File**, select your credential and execute the workflow. Long jobs, triggers, errors and retries: [n8n guide on docs.geonode.com](https://docs.geonode.com/docs/scraper-api/guides/sdks/n8n).
+
+## Resources
+
+[n8n guide](https://docs.geonode.com/docs/scraper-api/guides/sdks/n8n) · [Geonode API docs](https://docs.geonode.com/docs/scraper-api) · [Integrations page](https://geonode.com/integrations/integration-n8n) · [npm package](https://www.npmjs.com/package/n8n-nodes-scraperapi)
 
 ## Develop locally
 
