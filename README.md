@@ -2,13 +2,13 @@
 
 # Geonode for n8n: Web Scraping & Workflow Automation
 
-Bring web data into self-hosted n8n agents and workflows with Geonode’s community node. Extract pages, crawl sites, discover URLs, search the web and run batches. Use extraction and crawl completion triggers to continue your own AI processing, research or record-update steps.
+Bring web data into n8n agents and workflows with Geonode’s community node. Extract pages, crawl sites, discover URLs, search the web and run batches. Use extraction and crawl completion triggers to continue your own AI processing, research or record-update steps.
 
 **[Try Geonode for free](https://app.geonode.com/sign-up)**
 
 [Integrations page](https://geonode.com/integrations/integration-n8n) · [Geonode API docs](https://docs.geonode.com/docs/scraper-api) · [n8n setup guide](https://docs.geonode.com/docs/scraper-api/guides/sdks/n8n) · [View package on npm](https://www.npmjs.com/package/n8n-nodes-scraperapi) · [View source on GitHub](https://github.com/geonodecom/integration-n8n) · [Complete guide](docs/guide.md)
 
-**For self-hosted n8n.** This is a community node, not a verified n8n Cloud node. The npm package name remains `n8n-nodes-scraperapi`.
+**Verified by n8n.** Install it from the nodes panel on n8n Cloud or self-hosted n8n. The npm package name remains `n8n-nodes-scraperapi`.
 
 <!-- BEGIN README NAV -->
 [Get started](#get-started) · [Build these workflows](#build-these-workflows) · [Example: a URL to a spreadsheet row](#example-a-url-to-a-spreadsheet-row) · [Setup questions](#setup-questions)
@@ -66,7 +66,7 @@ If Continue On Fail is enabled, a failed item can contain an error string. Route
 
 ## Setup questions
 
-Can't install on n8n Cloud? This is a self-hosted community node and has not been verified for n8n Cloud. The package name is n8n-nodes-scraperapi.
+Can I use it on n8n Cloud? Yes. This node is verified by n8n, so you can find Geonode Scraper API in the nodes panel. The package name is n8n-nodes-scraperapi.
 
 No trigger events? Check workflow activation, the reachable webhook URL and signature verification. A successful credential test alone does not prove that callbacks arrive.
 
